@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "minecraft-js",
+      "request": "attach",
+      "name": "Debug with Minecraft",
+      "mode": "listen",
+      "preLaunchTask": "build",
+      "sourceMapRoot": "${workspaceFolder}/packs/BP/scripts/",
+      "generatedSourceRoot": "${workspaceFolder}/packs/BP/scripts/",
+      "targetModuleUuid": "04c3e885-4af8-4c42-8a2f-952a7cafc5da",
+      "port": 19144
+    }
+  ]
+}
