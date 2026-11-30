@@ -1,0 +1,30 @@
+set windows-shell := ["powershell.exe", "-NoProfile", "/c"]
+
+biome := "./node_modules/.bin/biome.exe"
+tsdown := "./node_modules/.bin/tsdown.exe"
+just := "./node_modules/.bin/just.exe"
+
+mojang := env_var("USERPROFILE")+"/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang"
+bp_folder := mojang + "/development_behavior_packs/bedrock-package-dependecy-test_87f40d62-ba19-44dc-ae22-6bb96fc8e776"
+rp_folder := mojang + "/development_resource_packs/bedrock-package-dependecy-test_bcecd32f-372a-4dde-9c91-586c3a3c57d6"
+world_folder := mojang + "/minecraftWorlds" 
+
+default:
+    {{just}} --list
+
+build:
+    {{tsdown}} --treeshake
+
+build-watch:
+    {{tsdown}} --watch --source-map --unbundle
+
+link:
+    ni -i Junction "{{bp_folder}}" -ta ./packs/BP 
+    ni -i Junction "{{rp_folder}}" -ta ./packs/RP 
+
+mcaddon:
+    mkdir ./dist/addon/
+    Compress-Archive "./packs/BP","./packs/RP/" "./dist/addon/bedrock-package-dependecy-test.mcaddon" -f
+
+validate:
+    mct validate -i ./packs/ -o ./dist/validate/

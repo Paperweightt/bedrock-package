@@ -1,0 +1,17 @@
+{
+	"$schema": "https://json.schemastore.org/tsconfig",
+	"compilerOptions": {
+		"declaration": true,
+		"esModuleInterop": false,
+		"forceConsistentCasingInFileNames": true,
+		"isolatedDeclarations": true,
+		"module": "ES6",
+		"moduleResolution": "Node",
+		"outDir": "./packs/BP/scripts",
+		"rootDir": "./src",
+		"skipLibCheck": true,
+		"strict": true,
+		"target": "ESNext"
+	},
+	"exclude": ["node_modules", "tsdown.config.ts"]
+}

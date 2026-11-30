@@ -1,0 +1,24 @@
+{
+	"format_version": 2,
+	"header": {
+		"name": "bedrock-package-dependecy-test",
+		"description": "test dependecy for bedrock-package",
+		"uuid": "bcecd32f-372a-4dde-9c91-586c3a3c57d6",
+		"version": [1, 0, 0],
+		"min_engine_version": [1, 20, 30]
+	},
+	"modules": [
+		{
+			"description": "My Resource Pack",
+			"type": "resources",
+			"uuid": "63895442-65bd-465a-9dee-47ecf5754924",
+			"version": [1, 0, 0]
+		}
+	],
+	"dependencies": [
+		{
+			"uuid": "87f40d62-ba19-44dc-ae22-6bb96fc8e776",
+			"version": [1, 0, 0]
+		}
+	]
+}
