@@ -1,5 +1,8 @@
-import { world } from "@minecraft/server";
+import { DebugLines } from "@bedrock-package/dependecy-test-mcaddon";
+import { system, world } from "@minecraft/server";
 
-world.afterEvents.worldLoad.subscribe(() => {
-  world.sendMessage("Build Succeeded");
+system.runInterval(() => {
+	for (const player of world.getAllPlayers()) {
+		DebugLines.aabb(player.getAABB(), player.dimension);
+	}
 });

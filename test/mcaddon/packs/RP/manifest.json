@@ -1,24 +1,39 @@
 {
-	"format_version": 2,
-	"header": {
-		"name": "bedrock-package-test",
-		"description": "test pack for bedrock-package",
-		"uuid": "685c4ee4-ce38-4deb-9313-c09e4c872893",
-		"version": [1, 0, 0],
-		"min_engine_version": [1, 20, 30]
-	},
-	"modules": [
-		{
-			"description": "My Resource Pack",
-			"type": "resources",
-			"uuid": "cc58ef11-7722-4aa1-b904-999fd465cf30",
-			"version": [1, 0, 0]
-		}
-	],
-	"dependencies": [
-		{
-			"uuid": "cb202e1a-de33-488a-a0e1-7bf8c18bb34d",
-			"version": [1, 0, 0]
-		}
-	]
+  "format_version": 2,
+  "header": {
+    "name": "bedrock-package-test",
+    "version": [
+      1,
+      0,
+      1
+    ],
+    "description": "test pack for bedrock-package",
+    "uuid": "685c4ee4-ce38-4deb-9313-c09e4c872893",
+    "min_engine_version": [
+      1,
+      20,
+      30
+    ]
+  },
+  "modules": [
+    {
+      "version": [
+        1,
+        0,
+        1
+      ],
+      "type": "resources",
+      "uuid": "cc58ef11-7722-4aa1-b904-999fd465cf30"
+    }
+  ],
+  "dependencies": [
+    {
+      "version": [
+        1,
+        0,
+        1
+      ],
+      "uuid": "cb202e1a-de33-488a-a0e1-7bf8c18bb34d"
+    }
+  ]
 }

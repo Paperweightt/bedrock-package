@@ -1,6 +1,6 @@
 {
 	"$schema": "https://json.schemastore.org/package.json",
-	"name": "bedrock-package test",
+	"name": "bedrock-package-test",
 	"version": "0.1.0",
 	"productName": "./",
 	"description": "test pack for bedrock-package",
@@ -16,6 +16,7 @@
 		"tsdown": "^0.23.2"
 	},
 	"dependencies": {
+		"@bedrock-package/dependecy-test-mcaddon": "file:../../packages/dependecy-test-mcaddon",
 		"@minecraft/math": "^2.2.11",
 		"@minecraft/vanilla-data": "^1.21.90"
 	}

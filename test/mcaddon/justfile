@@ -7,14 +7,12 @@ just := "./node_modules/.bin/just.cmd"
 mojang := env_var("USERPROFILE")+"/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang"
 bp_folder := mojang + "/development_behavior_packs/bedrock-package_cb202e1a-de33-488a-a0e1-7bf8c18bb34d"
 rp_folder := mojang + "/development_resource_packs/bedrock-package_685c4ee4-ce38-4deb-9313-c09e4c872893"
-world_folder := mojang + "/minecraftWorlds" 
 
 default:
     {{just}} --list
 
 bump TYPE:
     cu bump -p ./packs/RP/manifest.json -p ./packs/BP/manifest.json -t {{ TYPE }}
-    {{biome}} check "./packs/{RP,BP}/manifest.json" --write
 
 build:
     {{tsdown}} --treeshake
@@ -30,17 +28,6 @@ mcaddon:
     mkdir ./dist/addon/
     Compress-Archive "./packs/BP","./packs/RP/" "./dist/addon/./.mcaddon" -f
 
-mcworld: 
-    cu world -n "./" -i "{{world_folder}}" \
-    -r 685c4ee4-ce38-4deb-9313-c09e4c872893 \
-    -b cb202e1a-de33-488a-a0e1-7bf8c18bb34d
-
 clean:
     rm -r -Force ./dist/*
     gci -r -di "generated" | % { gci $_.FullName | rm -r -fo }
-
-lint:
-  {{biome}} check .
-
-validate:
-    mct validate -i ./packs/ -o ./dist/validate/
