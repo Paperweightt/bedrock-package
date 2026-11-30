@@ -24,7 +24,7 @@ Rules added to this are a last resort caused by how scripts reference folder pat
 | loot_tables | loot_tables must be placed in a namespace | bp/loot_tables/[namspace]/file.json |
 
 These rules might be ignored in favor of using a @minecraft/server and @minecraft/server-ui wrapper
-where it might be more advantagous to move the files and reroute the location.
+where it might be more advantagous to move the files and reroute the location through the wrapper.
 
 ### Export
 
@@ -41,10 +41,10 @@ For example: bp/entities/duck.json -> bp/entities/[namspace]/duck.json
 
 ### Import
 
-Change identifier namespaces.
+Change identifier namespaces using patches or cooy to a bedrock_modules folder.
 
 Add the namespace to a js file and replace @minecraft/server and @minecraft/server-ui with
-@bedrock-package/server and @minecraft/server-ui wrappers in the output javascript files
+@bedrock-package/server and @bedrock-package/server-ui wrappers in the output javascript files
 to fix entity and block namespace references.
 
 ### Build
