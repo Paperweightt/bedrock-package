@@ -1,7 +1,7 @@
 # bedrock-package
 
 > [!WARNING]
-> This project is not ready for use.
+> This project is NOT ready for use.
 
 ---
 
@@ -12,23 +12,11 @@
 
 ---
 
-## Ideal Work Pipeline
-
-### Validate
-
-Rules added to this are a last resort caused by how scripts reference folder paths.
-
-| Type        | Rule                                      | Example                             |
-| ----------- | ----------------------------------------- | ----------------------------------- |
-| textures    | textures must be placed in a namespace    | rp/textures/[namspace]/file.png     |
-| loot_tables | loot_tables must be placed in a namespace | bp/loot_tables/[namspace]/file.json |
-
-These rules might be ignored in favor of using a @minecraft/server and @minecraft/server-ui wrapper
-where it might be more advantagous to move the files and reroute the location through the wrapper.
+## Userguide
 
 ### Export
 
-Example package.json:
+Example package.json snippets without bundling depedency packages:
 
 ```json package.json
 {
@@ -49,24 +37,112 @@ Example package.json:
 }
 ```
 
-Add namespace folders.
-For example: bp/entities/duck.json -> bp/entities/[namspace]/duck.json
+Example package.json snippets to export with external dependencies:
 
-Create constants.ts file with every block and entity based off of the json files.
+```json package.json
+{
+  "scripts": {
+    "build": "some build script"
+    "prepare": "npm run build; bdpk libexport -d ./packs/rp/ -d ./packs/bp/ -o ./dist/"
+  },
+  "files": [
+    "dist/packs/rp/"
+    "dist/packs/bp/"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/packs/bp/scripts/main.d.ts",
+      "default": "./dist/packs/bp/scripts/main.js"
+    }
+  }
+}
+```
 
 ### Import
 
-Change identifier namespaces using patches or copy to a bedrock_modules folder.
+Example command:
 
-Add the namespace to a js file and replace @minecraft/server and @minecraft/server-ui with
-@bedrock-package/server and @bedrock-package/server-ui wrappers in the output javascript files
-to fix entity and block namespace references.
+```bash
+pnpm i @bedrock-package/dependency-test-mcaddon
+```
 
-### Build
+```ts bedrock-package.config.ts
+import { build } from "@bedrock-package/build";
 
-Merge packs together in the dist or com.mojang.
-Use [rclone union](https://rclone.org/) and [winfsp](https://winfsp.dev/) for copying packs together.
-Prioritize the source file but in the below cases merge the lang/json files.
+await bedrock.build({
+	entryPacks: ["./packs/rp/", "./packs/bp/"],
+	dependencies: ["@bedrock-package/dependency-test-mcaddon"],
+	editNamespace: true, // if set to true namespace is required
+	namespace: "your-namepsace",
+});
+```
+
+---
+
+## Implementation Details
+
+### Building
+
+Imports do not touch the local workspace, they exist in node_modules,
+the dev build exist in the com.mojang directory.
+
+Here @bedrock-package/dependency-test-mcaddon consists of a particle and scripts
+to manipulate the particle.
+
+```
+project/
+├── packs/
+│   ├── BP/
+│   │   │── scripts/
+│   │   │   └── main.js
+│   │   └── manifest.json
+│   └── RP/
+│       └── manifest.json
+├── src/
+│   └── main.ts
+├── esbuild.config.mjs
+└── node_modules/
+    └── @bedrock-package/
+        └── dependecy-test-mcaddon/
+            └── packs/
+                ├── BP/
+                │   ├── scripts/
+                │   │   └── main.js
+                │   └── manifest.json
+                ├── RP/
+                │   ├── particles/
+                │   │   └── line.json
+                │   └── manifest.json
+                ├── package.json
+                └── README.md
+```
+
+In the dev build each top level folder gets its own node_modules,
+
+```
+com.mojang/
+├── development_resource_packs/
+│   └── your-bp-pack/
+│       ├── scripts/
+│       │   └── main.js
+│       └── manifest.json
+└── development_behavior_packs/
+    └── your-rp-pack/
+        ├── particles/
+        │   └── node_modules/
+        │       └── @bedrock-package/
+        │           └── dependecy-test-mcaddon/
+        │               └── particles/
+        │                   └── line.json
+        └── manifest.json
+
+```
+
+Here it looks excessively nested but once there is serveral dependencies with their own dependencies
+with different versions it makes much more sense, plus a developer _should_ never have to look at it.
+
+The below files either prioritize the main pack or combine together instead of being copied to
+node_modules.
 
 - `bp/manifest.json`
 - `bp/entity/player.json`
@@ -79,12 +155,18 @@ Prioritize the source file but in the below cases merge the lang/json files.
 - `rp/textures/terrain_texture.json`
 - `rp/textures/texture_list.json`
 
+### Namespace Editing
+
+Within dependency json files, identifiers are changed
+from: <namespace>:<type_id>
+to: <main_namespace>:<namespace><version><type_id>
+
+For scripts to work with these, `@bedrock-package/patch-server` is imported,
+`@bedrock-package/patch-server` overwrites getters and setters to edit namespaces into the correct ones.
+
 ### Treeshaking
 
-construct dependency tree
-remove unused files
-
----
+Undecided
 
 ## Local Development
 
