@@ -8,57 +8,19 @@
 ## Dependencies
 
 - [rclone union](https://rclone.org/)
-- [winfsp](https://winfsp.dev/)
+- [winfsp](https://winfsp.dev/) (Windows Only)
 
 ---
 
-## Userguide
+## User Guide
 
-### Export
+### Download
 
-Example package.json snippets without bundling depedency packages:
-
-```json package.json
-{
-  "scripts": {
-    "build": "some build script"
-    "prepare": "npm run build"
-  },
-  "files": [
-    "packs/rp/"
-    "packs/bp/"
-  ],
-  "exports": {
-    ".": {
-      "types": "./packs/bp/scripts/main.d.ts",
-      "default": "./packs/bp/scripts/main.js"
-    }
-  }
-}
+```bash
+pnpm i -G @bedrock-package/cli
 ```
 
-Example package.json snippets to export with external dependencies:
-
-```json package.json
-{
-  "scripts": {
-    "build": "some build script"
-    "prepare": "npm run build; bdpk libexport -d ./packs/rp/ -d ./packs/bp/ -o ./dist/"
-  },
-  "files": [
-    "dist/packs/rp/"
-    "dist/packs/bp/"
-  ],
-  "exports": {
-    ".": {
-      "types": "./dist/packs/bp/scripts/main.d.ts",
-      "default": "./dist/packs/bp/scripts/main.js"
-    }
-  }
-}
-```
-
-### Import
+### Importing Dependencies
 
 Example command:
 
@@ -67,15 +29,63 @@ pnpm i @bedrock-package/dependency-test-mcaddon
 ```
 
 ```ts bedrock-package.config.ts
-import { build } from "@bedrock-package/build";
+import build from "@bedrock-package/build";
 
-await bedrock.build({
+await build({
 	entryPacks: ["./packs/rp/", "./packs/bp/"],
 	dependencies: ["@bedrock-package/dependency-test-mcaddon"],
 	editNamespace: true, // if set to true namespace is required
 	namespace: "your-namepsace",
 });
 ```
+
+### Exporting as Dependency
+
+Example `package.json` snippets without bundling depedency packages:
+
+```json package.json
+{
+	"scripts": {
+		"build": "some build script",
+		"prepare": "npm run build"
+	},
+	"files": ["packs/rp/", "packs/bp/"],
+	"exports": {
+		".": {
+			"types": "./packs/bp/scripts/main.d.ts",
+			"default": "./packs/bp/scripts/main.js"
+		}
+	}
+}
+```
+
+Example `package.json` snippets to export with external dependencies:
+
+```json package.json
+{
+	"scripts": {
+		"build": "some build script",
+		"prepare": "npm run build; bdpk libexport ./bedrock-package.config.ts"
+	},
+	"files": ["dist/packs/rp/", "dist/packs/bp/"],
+	"exports": {
+		".": {
+			"types": "./dist/packs/bp/scripts/main.d.ts",
+			"default": "./dist/packs/bp/scripts/main.js"
+		}
+	}
+}
+```
+
+
+### Validate Export
+
+Rules added to this are a last resort caused by how scripts reference folder paths.
+
+| Type        | Rule                                      | Example                             |
+| ----------- | ----------------------------------------- | ----------------------------------- |
+| textures    | textures must be placed in a namespace    | rp/textures/[namspace]/file.png     |
+| loot_tables | loot_tables must be placed in a namespace | bp/loot_tables/[namspace]/file.json |
 
 ---
 
@@ -86,7 +96,7 @@ await bedrock.build({
 Imports do not touch the local workspace, they exist in node_modules,
 the dev build exist in the com.mojang directory.
 
-Here @bedrock-package/dependency-test-mcaddon consists of a particle and scripts
+Here `@bedrock-package/dependency-test-mcaddon` consists of a particle and scripts
 to manipulate the particle.
 
 ```
@@ -117,7 +127,7 @@ project/
                 └── README.md
 ```
 
-In the dev build each top level folder gets its own node_modules,
+In the dev build each top level folder gets its own node_modules.
 
 ```
 com.mojang/
@@ -132,8 +142,7 @@ com.mojang/
         │   └── node_modules/
         │       └── @bedrock-package/
         │           └── dependecy-test-mcaddon/
-        │               └── particles/
-        │                   └── line.json
+        │               └── line.json
         └── manifest.json
 
 ```
@@ -141,28 +150,46 @@ com.mojang/
 Here it looks excessively nested but once there is serveral dependencies with their own dependencies
 with different versions it makes much more sense, plus a developer _should_ never have to look at it.
 
-The below files either prioritize the main pack or combine together instead of being copied to
-node_modules.
+The below files/folders have their own special rules.
 
-- `bp/manifest.json`
-- `bp/entity/player.json`
-- `rp/biomes_client.json`
-- `rp/blocks.json`
-- `rp/manifest.json`
-- `rp/sounds.json`
-- `rp/texts/**/*`
-- `rp/textures/item_texture.json`
-- `rp/textures/terrain_texture.json`
-- `rp/textures/texture_list.json`
+Merge Files:
+
+- `BP/entity/player.json`
+- `BP/functions/tick.json`
+- `RP/biomes_client.json`
+- `RP/blocks.json`
+- `RP/entity/player.entity.json`
+- `RP/sounds.json`
+- `RP/sounds/sound_definitions.json`
+- `RP/texts/**/*`
+- `RP/texts/languages.json`
+- `RP/textures/item_texture.json`
+- `RP/textures/terrain_texture.json`
+- `RP/textures/texture_list.json`
+
+Merge Directories without extra nesting:
+
+- `RP/textures/**/*{.texture_set.json, .png}`
+- `RP/loot_tables/**/*.json`
+
+Desicion pending:
+
+- `RP/ui/_global_variables.json`
+- `RP/ui/_ui_defs.json`
 
 ### Namespace Editing
 
-Within dependency json files, identifiers are changed
-from: <namespace>:<type_id>
-to: <main_namespace>:<namespace><version><type_id>
+During build to com.mojang json file dependency identifiers are changed
+from `<namespace>:<type_id>` to `<main_namespace>:<namespace>__<type_id>`.
 
-For scripts to work with these, `@bedrock-package/patch-server` is imported,
+Duplicate dependency namespaces have a `_<index>` added onto the namespace.
+`<main_namespace>:<namespace>_<index>__<type_id>`
+
+For scripts to work with adjusted namespaces, `@bedrock-package/patch-server` is imported,
 `@bedrock-package/patch-server` overwrites getters and setters to edit namespaces into the correct ones.
+
+In the future `@bedrock-package/patch-server` would be built into scripts either through a build
+plugin or the link system.
 
 ### Treeshaking
 
@@ -172,11 +199,3 @@ Undecided
 
 > [!WARNING]
 > Do not use bun (use pnpm, yarn, or npm)
-
-## Features
-
-- [ ] Rename types to use main pack namespace
-- [ ] Script namespace calls in external scripts rerout to main pack namspace.
-- [ ] Bundling into com.mojang without effecting workspace.
-- [ ] Folders per individual imported namespace.
-- [ ] Json file merging when required.
