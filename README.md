@@ -28,14 +28,25 @@ Example command:
 pnpm i @bedrock-package/dependency-test-mcaddon
 ```
 
-```ts bedrock-package.config.ts
-import build from "@bedrock-package/build";
+```ts esbuild.mjs
+import * as esbuild from "esbuild";
+import link from "@bedrock-package/link/esbuild";
 
-await build({
-	entryPacks: ["./packs/rp/", "./packs/bp/"],
-	dependencies: ["@bedrock-package/dependency-test-mcaddon"],
-	editNamespace: true, // if set to true namespace is required
-	namespace: "your-namepsace",
+await esbuild.build({
+	entryPoints: ["src/main.ts"],
+	outfile: "bp/scripts/main.js",
+	bundle: true,
+	minify: true,
+	platform: "node",
+	format: "esm",
+	plugins: [
+		link({
+			entryPacks: ["./packs/rp/", "./packs/bp/"],
+			dependencies: ["@bedrock-package/dependency-test-mcaddon"],
+			editNamespace: true, // if set to true namespace is required
+			namespace: "your-namepsace",
+		}),
+	],
 });
 ```
 
@@ -185,11 +196,8 @@ from `<namespace>:<type_id>` to `<main_namespace>:<namespace>__<type_id>`.
 Duplicate dependency namespaces have a `_<index>` added onto the namespace.
 `<main_namespace>:<namespace>_<index>__<type_id>`
 
-For scripts to work with adjusted namespaces, `@bedrock-package/patch-server` is imported,
-`@bedrock-package/patch-server` overwrites getters and setters to edit namespaces into the correct ones.
-
-In the future `@bedrock-package/patch-server` would be built into scripts either through a build
-plugin or the link system.
+The `@bedrock-package/link` plugin wraps getters and setters for scripts to work with
+the original correct dependency namespaces.
 
 ### Treeshaking
 
@@ -199,3 +207,10 @@ Undecided
 
 > [!WARNING]
 > Do not use bun (use pnpm, yarn, or npm)
+
+### Timeline
+
+- [ ] namespace wrapping plugin
+- [ ] project linking to com.mojang
+- [ ] exporting projects with dependencies
+- [ ] export validation
