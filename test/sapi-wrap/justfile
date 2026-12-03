@@ -15,7 +15,7 @@ build:
     {{tsdown}} --treeshake
 
 build-watch:
-    {{tsdown}} --watch --source-map --unbundle
+    {{tsdown}} --watch --source-map 
 
 link:
     ni -i Junction "{{bp_folder}}" -ta ./packs/BP 

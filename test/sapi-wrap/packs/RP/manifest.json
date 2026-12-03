@@ -1,25 +1,24 @@
 {
-  "format_version": 2,
-  "header": {
-    "name": "sapi-wrap",
-    "description": "script api wrapper research",
-    "uuid": "7ce90606-af89-437d-9a6a-abcc84d8a33c",
-    "version": [1, 0, 0],
-    "min_engine_version": [1, 20, 30]
-  },
-  "modules": [
-    {
-      "description": "My Resource Pack",
-      "type": "resources",
-      "uuid": "8f7139e7-5f0a-4643-bdd7-80e35bb72e50",
-      "version": [1, 0, 0]
-    }
-  ],
-  "dependencies": [
-    {
-      "uuid": "8d713233-ed45-421e-8448-299fe1357e6b",
-      "version": [1, 0, 0]
-    }
-  ]
+	"format_version": 2,
+	"header": {
+		"name": "sapi-wrap",
+		"description": "script api wrapper research",
+		"uuid": "7ce90606-af89-437d-9a6a-abcc84d8a33c",
+		"version": [1, 0, 0],
+		"min_engine_version": [1, 20, 30]
+	},
+	"modules": [
+		{
+			"description": "My Resource Pack",
+			"type": "resources",
+			"uuid": "8f7139e7-5f0a-4643-bdd7-80e35bb72e50",
+			"version": [1, 0, 0]
+		}
+	],
+	"dependencies": [
+		{
+			"uuid": "8d713233-ed45-421e-8448-299fe1357e6b",
+			"version": [1, 0, 0]
+		}
+	]
 }
-

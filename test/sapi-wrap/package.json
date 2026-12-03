@@ -3,7 +3,7 @@
 	"name": "sapi-wrap",
 	"version": "0.1.0",
 	"productName": "sapi-wrap",
-	"description": "script api wrapper research",
+	"description": "script api wrapper test",
 	"type": "module",
 	"private": true,
 	"devDependencies": {
@@ -15,6 +15,7 @@
 		"tsdown": "^0.23.2"
 	},
 	"dependencies": {
+		"@bedrock-package/server": "file:../../packages/sapi-server",
 		"@minecraft/math": "^2.2.11",
 		"@minecraft/vanilla-data": "^1.21.90"
 	}
