@@ -13,5 +13,5 @@ zig-pkg/
 *.exe
 
 # ...except the shipped binaries in the npm platform packages
-!packages/cli-win32-x64/bpkg.exe
-!packages/cli-win32-arm64/bpkg.exe
+packages/cli-win32-x64/bpkg.exe
+packages/cli-win32-arm64/bpkg.exe
