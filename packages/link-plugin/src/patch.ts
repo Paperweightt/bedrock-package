@@ -1,5 +1,26 @@
-import type { Argument, CallExpression, NewExpression, Node, SourceFile } from "yuku";
-import { b, print, walk } from "yuku";
+import {
+	type CallExpression,
+	type Expression,
+	type NewExpression,
+	Node,
+	type SourceFile,
+	type Symbol,
+} from "ts-morph";
+
+/** The module whose calls get their namespace arguments patched. */
+const MC_SERVER = "@minecraft/server";
+
+/** Source of the `correctNamespace` helper, shared by args and getters. */
+export function correctNamespaceSource(namespace: string): string {
+	return [
+		"export function correctNamespace(id) {",
+		'\tif (typeof id !== "string" || id.startsWith("minecraft:")) return id;',
+		'\tconst index = id.indexOf(":");',
+		'\tif (index === -1) throw new Error(`Invalid packId \'${id}\'`)',
+		"\treturn `${" + JSON.stringify(namespace) + "}:${id.slice(index + 1)}`;",
+		"}",
+	].join("\n");
+}
 
 /** Virtual module id serving the `correctNamespace` runtime helper. */
 export const RUNTIME_MODULE = "\0bedrock-link/runtime";
@@ -16,127 +37,114 @@ export function runtimeSource(namespace: string): string {
 }
 
 /**
- * Applied patches. Starts with a single case; the rest of `getters` comes
- * online as receiver inference matures.
- */
-export const argPatches: ArgPatch[] = [
-	{ cls: "Dimension", member: "spawnEntity", param: 0 },
-	{ cls: "Dimension", member: "setBlockType", param: 1 },
-];
-
-/**
- * Finds calls matching `patches` through semantic analysis and wraps the
- * patched argument with `correctNamespace(...)`. Returns the printed code, or
+ * Finds calls matching `patches` through the type checker and wraps the
+ * patched argument with `correctNamespace(...)`. Returns the new code, or
  * null when nothing was patched.
  *
- * `file` must come from a project set with `{ analyze: true }` so bindings and
- * imports are available.
- *
  * Patches match in two shapes:
- * - `member: "constructor"` — `new Cls(id)` where `Cls` is a named import of
- *   `patch.cls` from `@minecraft/server`.
- * - anything else — `receiver.member(id)` where the receiver traces back to
- *   `@minecraft/server` (see `receiverIsFromMinecraft`).
+ * - `member: "constructor"` — `new Cls(id)` where `Cls` resolves to the class
+ *   declared by `@minecraft/server`.
+ * - anything else — `receiver.member(id)` where the receiver's type is the
+ *   class named by `patch.cls` (see `receiverMatches`). Alias chains of any
+ *   depth resolve for free through the checker.
  */
 export function applyArgPatches(file: SourceFile, patches: ArgPatch[] = argPatches): string | null {
-	let patched = false;
+	const wraps: Array<{ arg: Expression; text: string }> = [];
 
-	const wrapAt = (node: { arguments: Argument[] }, patch: ArgPatch): boolean => {
-		const arg = node.arguments[patch.param] as Node | undefined;
-		// wrap every arg shape (literals, variables, template literals,
-		// expressions) — the runtime helper decides what to do with the value.
-		// Spreads can't be wrapped (they're not single values); missing args
-		// are nothing to wrap.
-		if (!arg || arg.type === "SpreadElement") return false;
-
-		node.arguments[patch.param] = b.CallExpression({
-			callee: b.Identifier({ name: "correctNamespace" }),
-			arguments: [arg as Argument],
-		});
-		return true;
-	};
-
-	walk(file.program, {
-		CallExpression: (node: CallExpression) => {
-			const callee = node.callee;
-			if (callee.type !== "MemberExpression" || callee.computed) return;
-			if (callee.property.type !== "Identifier") return;
-
+	file.forEachDescendant((node) => {
+		if (Node.isCallExpression(node)) {
+			const callee = node.getExpression();
+			// `x.m(...)` with a plain name; element access (`x["m"]`) and
+			// super(...) don't carry a matchable method name
+			if (!Node.isPropertyAccessExpression(callee)) return;
 			for (const patch of patches) {
-				if (callee.property.name !== patch.member) continue;
-				if (!receiverIsFromMinecraft(file, callee.object, patch)) continue;
-
-				if (wrapAt(node, patch)) {
-					patched = true;
-					break;
-				}
+				if (callee.getName() !== patch.member) continue;
+				if (!receiverMatches(callee.getExpression(), patch.cls)) continue;
+				collectWrap(node, patch, wraps);
+				break;
 			}
-		},
-
-		NewExpression: (node: NewExpression) => {
-			// constructor calls: the callee is the class itself, so it must be a
-			// named import of the patched class
-			if (node.callee.type !== "Identifier") return;
-			const binding = file.referenceOf(node.callee)?.binding;
-			const imported = binding?.import;
-			if (!imported || imported.specifier !== "@minecraft/server") return;
-
+		} else if (Node.isNewExpression(node)) {
+			// constructor calls: the callee must be the patched class itself
+			const callee = node.getExpression();
+			if (!Node.isIdentifier(callee)) return;
+			const symbol = callee.getSymbol();
+			if (!symbol || !isFromMinecraftServer(symbol)) return;
+			// renamed imports (`{ Dimension as Dim }`) alias the symbol; resolve to
+			// the class name the module exports
+			const className = symbol.getAliasedSymbol()?.getName() ?? symbol.getName();
 			for (const patch of patches) {
 				if (patch.member !== "constructor") continue;
-				if (imported.name !== patch.cls) continue;
-
-				if (wrapAt(node, patch)) {
-					patched = true;
-					break;
-				}
+				if (className !== patch.cls) continue;
+				collectWrap(node, patch, wraps);
+				break;
 			}
-		},
+		}
 	});
 
-	if (!patched) return null;
-	return print(file, { quotes: "preserve" }).code;
+	if (wraps.length === 0) return null;
+	for (const { arg, text } of wraps) arg.replaceWithText(text);
+	return file.getFullText();
 }
 
 /**
- * Whether the call receiver traces back to `@minecraft/server`:
- *
- * - a named import of the patched class (static patches), or
- * - a local const initialized from a call on an `@minecraft/server` binding,
- *   e.g. `const overworld = world.getDimension("overworld")` — a single-hop
- *   alias; without type inference the concrete class cannot be verified, so
- *   matching falls back to member name + param index.
+ * Queues `correctNamespace(arg)` for the patched parameter. Wraps every arg
+ * shape (literals, variables, template literals, expressions) — the runtime
+ * helper decides what to do with the value. Spreads can't be wrapped (they're
+ * not single values); missing args are nothing to wrap.
  */
-function receiverIsFromMinecraft(file: SourceFile, receiver: Node, patch: ArgPatch): boolean {
-	if (receiver.type !== "Identifier") return false;
-	const binding = file.referenceOf(receiver)?.binding;
-	if (!binding) return false;
+function collectWrap(
+	call: CallExpression | NewExpression,
+	patch: ArgPatch,
+	wraps: Array<{ arg: Expression; text: string }>,
+): void {
+	const arg = call.getArguments()[patch.param];
+	// SpreadElement extends Expression in the TS AST, so it needs its own guard
+	if (!arg || Node.isSpreadElement(arg) || !Node.isExpression(arg)) return;
+	wraps.push({ arg, text: `correctNamespace(${arg.getText()})` });
+}
 
-	const imported = binding.import;
-	if (imported) {
-		return (
-			imported.specifier === "@minecraft/server" &&
-			Boolean(patch.static) &&
-			imported.name === patch.cls
-		);
+
+/**
+ * The `@minecraft/server` classes the receiver's type includes. Alias chains
+ * of any depth resolve through the checker, e.g.
+ * `const block = world.getDimension("overworld").getBlock(loc)` is a `Block`.
+ * Union types (`Block | undefined`) contribute all of their class members.
+ */
+function minecraftClassesOf(receiver: Expression): string[] {
+	const type = receiver.getType();
+	const members = type.isUnion() ? type.getUnionTypes() : [type];
+	const classes: string[] = [];
+	for (const member of members) {
+		const symbol = member.getSymbol() ?? member.getAliasSymbol();
+		if (!symbol || !isFromMinecraftServer(symbol)) continue;
+		classes.push(symbol.getName());
 	}
+	return classes;
+}
 
-	const declaration = binding.declarations[0];
-	if (!declaration) return false;
-	const declarator = file.parentOf(declaration);
-	if (!declarator || declarator.type !== "VariableDeclarator") return false;
-	const init = declarator.init;
-	if (!init || init.type !== "CallExpression") return false;
-	const initCallee = init.callee;
-	if (initCallee.type !== "MemberExpression" || initCallee.computed) return false;
-	if (initCallee.object.type !== "Identifier") return false;
-	const initBinding = file.referenceOf(initCallee.object)?.binding;
-	return initBinding?.import?.specifier === "@minecraft/server";
+/** Whether the receiver's type is `cls` as declared by `@minecraft/server`. */
+function receiverMatches(receiver: Expression, cls: string): boolean {
+	if (!Node.isIdentifier(receiver)) return false;
+	return minecraftClassesOf(receiver).includes(cls);
+}
+
+/** Whether a symbol is declared in `@minecraft/server`'s declaration files. */
+function isFromMinecraftServer(symbol: Symbol | undefined): boolean {
+	if (!symbol) return false;
+	// an imported name's symbol declares the import statement itself, so the
+	// aliased symbol — the real declaration in the module — is checked too
+	const declarations = [...symbol.getDeclarations()];
+	const aliased = symbol.getAliasedSymbol();
+	if (aliased && aliased !== symbol) declarations.push(...aliased.getDeclarations());
+	return declarations.some((declaration) =>
+		declaration.getSourceFile().getFilePath().includes(MC_SERVER),
+	);
 }
 
 export interface GetterPatch {
 	/** Class declared by @minecraft/server that owns the member. */
 	cls: string;
-	/** Member name on the class (prototype method). */
+	/** Prototype member names whose getter returns a namespaced id. */
 	member: string[];
 	/** True when the member is a static method. */
 	static?: boolean;
@@ -155,11 +163,12 @@ export interface ArgPatch {
 	prop?: string[];
 }
 
-export const getters: ArgPatch[] = [
+export const argPatches: ArgPatch[] = [
 	{ cls: "BiomeTypes", member: "get", param: 0, static: true },
 	{ cls: "Block", member: "setType", param: 0 },
 	{ cls: "BlockComponentRegistry", member: "registerCustomComponent", param: 0 },
 	{ cls: "BlockRecordPlayerComponent", member: "setRecord", param: 0 },
+	{ cls: "BlockPermutation", member: "resolve", param: 0, static: true },
 	{ cls: "BlockTypes", member: "get", param: 0, static: true },
 	{ cls: "CustomCommandRegistry", member: "registerCommand", param: 0, prop: ["name"] },
 	{ cls: "CustomCommandRegistry", member: "registerEnum", param: 0 },
@@ -189,7 +198,7 @@ export const getters: ArgPatch[] = [
 	{ cls: "StructureManager", member: "place", param: 0 },
 ];
 
-export const getterPatch: GetterPatch[] = [
+export const getterPatches: GetterPatch[] = [
 	{ cls: "BiomeType", member: ["id"] },
 	{ cls: "Block", member: ["type", "id"] },
 	{ cls: "Block", member: ["typeId"] },

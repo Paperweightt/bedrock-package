@@ -1,10 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { Project } from "ts-morph";
 import type { Thenable, UnpluginInstance, UnpluginOptions } from "unplugin";
 import { createUnplugin } from "unplugin";
-import { Project } from "yuku";
-import { applyArgPatches, RUNTIME_MODULE, runtimeSource } from "./patch";
-import type { BedrockUnpluginOptions } from "./types";
+import { applyArgPatches, RUNTIME_MODULE, runtimeSource } from "./patch";import type { BedrockUnpluginOptions } from "./types";
 import { resolveOptions } from "./types";
 
 /**
@@ -28,7 +27,9 @@ export const unpluginFactory = (
 	options: BedrockUnpluginOptions = {} as BedrockUnpluginOptions,
 ): UnpluginOptions => {
 	const resolved = resolveOptions(options);
-	const project = new Project();
+	// A real-filesystem project so the checker resolves `@minecraft/server`
+	// declarations from node_modules for type-based receiver matching.
+	const project = new Project({ compilerOptions: { allowJs: true } });
 	let root = resolved.root;
 
 	return {
@@ -62,14 +63,14 @@ export const unpluginFactory = (
 			if (!ALLOWED_EXTENSIONS.test(normalizedPath)) return;
 
 			if (event === "delete") {
-				project.delete(normalizedPath);
+				const file = project.getSourceFile(normalizedPath);
+				if (file) project.removeSourceFile(file);
 				return;
 			}
 
-			async (): Promise<void> => {
-				const contents = await readFile(normalizedPath);
-				project.set(normalizedPath, contents);
-			};
+			void readFile(normalizedPath, "utf8").then((contents) => {
+				project.createSourceFile(normalizedPath, contents, { overwrite: true });
+			});
 		},
 
 		resolveId(id: string): string | null {
@@ -89,12 +90,12 @@ export const unpluginFactory = (
 		},
 
 		transform(code: string, id: string): Thenable<TransformResult> {
-			const file = project.set(id, code);
-			file.reanalyze();
+			const file = project.createSourceFile(id, code, { overwrite: true });
 			const patched = applyArgPatches(file);
 			if (patched === null) return { code, map: null };
 			return {
-				code: `import { correctNamespace } from "${RUNTIME_MODULE}";\n${patched}`,
+				code: `import { correctNamespace } from "${RUNTIME_MODULE}";
+${patched}`,
 				map: null,
 			};
 		},
@@ -109,8 +110,8 @@ export async function loadDirectory(root: string, dir: string, project: Project)
 			.filter((entry) => entry.isFile() && ALLOWED_EXTENSIONS.test(entry.name))
 			.map(async (entry) => {
 				const fullPath = path.join(entry.parentPath, entry.name);
-				const contents = await readFile(fullPath);
-				project.set(fullPath, contents);
+				const contents = await readFile(fullPath, "utf8");
+				project.createSourceFile(fullPath, contents, { overwrite: true });
 			}),
 	);
 }

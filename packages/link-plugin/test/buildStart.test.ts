@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Project } from "yuku";
+import { Project } from "ts-morph";
 import { loadDirectory } from "../src/index";
 
 let root: string;
@@ -31,7 +31,7 @@ describe("loadDirectory", () => {
 		const project = new Project();
 		await loadDirectory(root, "src", project);
 
-		const paths = [...project.files.keys()].map((p) => path.relative(root, p)).sort();
+		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())].map((p) => path.relative(root, p)).sort();
 
 		expect(paths).toEqual(
 			[
@@ -51,7 +51,7 @@ describe("loadDirectory", () => {
 		const project = new Project();
 		await loadDirectory(root, "src", project);
 
-		const paths = [...project.files.keys()].map((p) => path.relative(root, p));
+		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())].map((p) => path.relative(root, p));
 
 		expect(paths).toEqual([path.join("src", "main.js")]);
 	});
@@ -63,9 +63,9 @@ describe("loadDirectory", () => {
 		const project = new Project();
 		await loadDirectory(root, "src", project);
 
-		const file = project.files.get(path.join(root, "src", "main.js"));
+		const file = project.getSourceFile(path.join(root, "src", "main.js"));
 		expect(file).toBeDefined();
-		expect(file?.source).toBe(contents);
+		expect(file?.getFullText()).toBe(contents);
 	});
 
 	it("resolves directories relative to the given root", async () => {
@@ -74,15 +74,18 @@ describe("loadDirectory", () => {
 		const project = new Project();
 		await loadDirectory(root, "packs/bp/scripts", project);
 
-		const paths = [...project.files.keys()];
+		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())];
 		expect(paths).toHaveLength(1);
-		expect(paths[0]).toBe(path.join(root, "packs", "bp", "scripts", "main.js"));
+		// ts-morph normalizes separators to `/` even on Windows
+		expect(paths[0]).toBe(
+			path.join(root, "packs", "bp", "scripts", "main.js").replaceAll("\\", "/"),
+		);
 	});
 
 	it("rejects when the directory does not exist", async () => {
 		const project = new Project();
 
 		await expect(loadDirectory(root, "does-not-exist", project)).rejects.toThrow();
-		expect(project.files.size).toBe(0);
+		expect(project.getSourceFiles().length).toBe(0);
 	});
 });

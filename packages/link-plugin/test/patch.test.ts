@@ -1,13 +1,14 @@
+import { Project } from "ts-morph";
 import { describe, expect, it } from "vitest";
-import { Project } from "yuku";
+import { MC_SERVER_DTS } from "./mc-server-dts";
 import type { ArgPatch } from "../src/patch";
 import { applyArgPatches, runtimeSource } from "../src/patch";
 
 /** Runs the arg-patch pass over a snippet the same way the plugin does. */
 function transformCode(code: string, patches?: ArgPatch[]): string | null {
-	const project = new Project();
-	const file = project.set("src/main.ts", code);
-	file.reanalyze();
+	const project = new Project({ useInMemoryFileSystem: true });
+	project.createSourceFile("node_modules/@minecraft/server/index.d.ts", MC_SERVER_DTS);
+	const file = project.createSourceFile("src/main.ts", code);
 	return applyArgPatches(file, patches);
 }
 
@@ -106,15 +107,15 @@ describe("applyArgPatches", () => {
 		);
 	});
 
-	it("wraps block.setBlockType at param 0", () => {
+	it("wraps block.setType at param 0", () => {
 		const code = [
 			'import { world } from "@minecraft/server";',
 			'const overworld = world.getDimension("overworld");',
 			"const block = overworld.getBlock({ x: 0, y: 0, z: 0 })",
-			'block.setBlockType("minecraft:grass");',
+			'block.setType("minecraft:grass");',
 		].join("\n");
 		const result = transformCode(code);
-		expect(result).toContain('block.setBlockType(correctNamespace("minecraft:grass"));');
+		expect(result).toContain('block.setType(correctNamespace("minecraft:grass"));');
 	});
 
 	describe("constructor patches", () => {
