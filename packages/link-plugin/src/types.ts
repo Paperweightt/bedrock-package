@@ -18,6 +18,13 @@ export interface BedrockUnpluginOptions {
 	 * Main sourcefiles
 	 */
 	dependencies: string[];
+
+	/**
+	 * Project root that `sourceFiles`, `dependencies`, and `@minecraft/server`
+	 * resolve against. Framework integrations detect this themselves; raw
+	 * bundlers have no such hook.
+	 */
+	root?: string;
 }
 
 export function resolveOptions(
@@ -28,6 +35,7 @@ export function resolveOptions(
 		editNamespace: options?.editNamespace ?? true,
 		sourceFiles: options?.sourceFiles ?? ["src/"],
 		dependencies: options?.dependencies ?? [],
+		root: options?.root ?? process.cwd(),
 	};
 }
 

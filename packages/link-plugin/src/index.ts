@@ -29,7 +29,7 @@ export const unpluginFactory = (
 ): UnpluginOptions => {
 	const resolved = resolveOptions(options);
 	const project = new Project();
-	let root = process.cwd();
+	let root = resolved.root;
 
 	return {
 		name: "link-bedrock-package",

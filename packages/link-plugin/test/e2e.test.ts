@@ -1,3 +1,4 @@
+import path from "node:path";
 import { rolldown } from "rolldown";
 import { expect, it } from "vitest";
 import { unplugin } from "../src/index";
@@ -5,10 +6,12 @@ import { unplugin } from "../src/index";
 // Namespace wrapping via `applyArgPatches` (src/patch.ts) is implemented, so
 // this asserts the real end-to-end behavior through rolldown.
 it("plugs into rolldown and bundles a fixture script", async () => {
+	const root = path.resolve(import.meta.dirname, "..");
 	const bundle = await rolldown({
-		input: "test/fixture/main.js",
+		input: path.join(root, "test/fixture/main.js"),
 		external: [/^@minecraft/],
-		plugins: [unplugin.rolldown({ namespace: "test" })],
+		// raw rolldown has no root hook, so the plugin root is passed explicitly
+		plugins: [unplugin.rolldown({ namespace: "test", root })],
 	});
 
 	const { output } = await bundle.generate({ format: "esm" });

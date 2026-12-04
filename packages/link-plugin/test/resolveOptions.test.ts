@@ -9,6 +9,7 @@ describe("resolveOptions", () => {
 			editNamespace: true,
 			sourceFiles: ["src/"],
 			dependencies: [],
+			root: process.cwd(),
 		});
 	});
 
