@@ -1,0 +1,69 @@
+{
+	"name": "@bedrock-package/link",
+	"version": "0.0.0",
+	"description": "Wrap @minecraft namespace calls and emit constants.ts for Minecraft Bedrock addons.",
+	"type": "module",
+	"license": "MIT",
+	"main": "./dist/index.cjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.mts",
+			"import": "./dist/index.mjs",
+			"require": "./dist/index.cjs"
+		},
+		"./vite": {
+			"types": "./dist/vite.d.mts",
+			"import": "./dist/vite.mjs",
+			"require": "./dist/vite.cjs"
+		},
+		"./webpack": {
+			"types": "./dist/webpack.d.mts",
+			"import": "./dist/webpack.mjs",
+			"require": "./dist/webpack.cjs"
+		},
+		"./rspack": {
+			"types": "./dist/rspack.d.mts",
+			"import": "./dist/rspack.mjs",
+			"require": "./dist/rspack.cjs"
+		},
+		"./rollup": {
+			"types": "./dist/rollup.d.mts",
+			"import": "./dist/rollup.mjs",
+			"require": "./dist/rollup.cjs"
+		},
+		"./rolldown": {
+			"types": "./dist/rolldown.d.mts",
+			"import": "./dist/rolldown.mjs",
+			"require": "./dist/rolldown.cjs"
+		},
+		"./esbuild": {
+			"types": "./dist/esbuild.d.mts",
+			"import": "./dist/esbuild.mjs",
+			"require": "./dist/esbuild.cjs"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsdown",
+		"dev": "tsdown --watch",
+		"prepublishOnly": "npm run build",
+		"prepare": "tsdown",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@minecraft/server": "^2.11.0",
+		"unplugin": "^2.0.0",
+		"yuku": "^0.29.0"
+	},
+	"devDependencies": {
+		"@types/node": "^22.0.0",
+		"rolldown": "^1.3.4",
+		"tsdown": "^0.23.7",
+		"typescript": "^5.6.0",
+		"vitest": "^5.1.2"
+	}
+}
