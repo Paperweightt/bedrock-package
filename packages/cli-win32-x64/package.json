@@ -1,0 +1,17 @@
+{
+	"name": "@bedrock-package/cli-win32-x64",
+	"version": "0.0.1",
+	"description": "Windows x64 (win32-x64) binary for @bedrock-package/cli. Not intended to be installed directly.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/bedrock-package/bedrock-package.git",
+		"directory": "packages/cli-win32-x64"
+	},
+	"license": "MIT",
+	"os": ["win32"],
+	"cpu": ["x64"],
+	"files": ["bpkg.exe"],
+	"publishConfig": {
+		"access": "public"
+	}
+}

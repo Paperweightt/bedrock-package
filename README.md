@@ -76,7 +76,7 @@ Example `package.json` snippets to export with external dependencies:
 {
 	"scripts": {
 		"build": "some build script",
-		"prepare": "npm run build; bdpk libexport ./bedrock-package.config.ts"
+		"prepare": "npm run build; bpkg libexport ./bedrock-package.config.ts"
 	},
 	"files": ["dist/packs/rp/", "dist/packs/bp/"],
 	"exports": {

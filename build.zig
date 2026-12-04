@@ -20,6 +20,15 @@ pub fn build(b: *std.Build) void {
     // of this build script using `b.option()`. All defined flags (including
     // target and optimize options) will be listed when running `zig build --help`
     // in this directory.
+    // Optimization mode for the binaries shipped in the npm platform packages.
+    // Defaults to safe (ReleaseSafe) so a bare `zig build npm` publishes an
+    // optimized binary; override with `-Dnpm-optimize=debug` when hacking on
+    // the packaging.
+    const npm_optimize = b.option(
+        std.builtin.Optimize,
+        "npm-optimize",
+        "Optimization mode for npm-packaged binaries (default: ReleaseSafe)",
+    ) orelse .safe;
 
     // This creates a module, which represents a collection of source files alongside
     // some compilation options, such as optimization mode and linked system libraries.
@@ -58,7 +67,9 @@ pub fn build(b: *std.Build) void {
     // If neither case applies to you, feel free to delete the declaration you
     // don't need and to put everything under a single module.
     const exe = b.addExecutable(.{
-        .name = "bedrock_package",
+        // Must match the CLI name in src/cli/root.zig and the `bin` entry of
+        // packages/cli/package.json.
+        .name = "bpkg",
         .root_module = b.createModule(.{
             // b.createModule defines a new module just like b.addModule but,
             // unlike b.addModule, it does not expose the module to consumers of
@@ -82,6 +93,40 @@ pub fn build(b: *std.Build) void {
             },
         }),
     });
+
+    // Builds the CLI for every supported platform and copies each binary into
+    // the corresponding npm platform package. The resulting tree is what gets
+    // published:
+    //
+    //   packages/cli              -> @bedrock-package/cli (bin shim, optionalDependencies)
+    //   packages/cli-win32-x64    -> @bedrock-package/cli-win32-x64 (bpkg.exe)
+    //   packages/cli-win32-arm64  -> @bedrock-package/cli-win32-arm64 (bpkg.exe)
+    //
+    // `InstallDir.custom` is resolved relative to the install prefix
+    // (zig-out/), hence the `../` escapes to land in the package directory.
+    const npm_step = b.step("npm", "Copy the CLI binaries into the packages/cli-* platform packages");
+    for (npm_targets) |t| {
+        const t_resolved = b.resolveTargetQuery(t.query);
+        const npm_exe = b.addExecutable(.{
+            .name = "bpkg",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/main.zig"),
+                .target = t_resolved,
+                .optimize = npm_optimize,
+                .imports = &.{
+                    .{ .name = "bedrock_package", .module = mod },
+                },
+            }),
+        });
+        const zli_npm_dep = b.dependency("zli", .{ .target = t_resolved, .optimize = npm_optimize });
+        npm_exe.root_module.addImport("zli", zli_npm_dep.module("zli"));
+        const npm_install = b.addInstallFileWithDir(
+            npm_exe.getEmittedBin(),
+            .{ .custom = b.fmt("../packages/{s}", .{t.pkg}) },
+            "bpkg.exe",
+        );
+        npm_step.dependOn(&npm_install.step);
+    }
 
     const zli_dep = b.dependency("zli", .{ .target = target, .optimize = optimize });
     const zli_mod = zli_dep.module("zli");
@@ -156,3 +201,17 @@ pub fn build(b: *std.Build) void {
     // Lastly, the Zig build system is relatively simple and self-contained,
     // and reading its source code will allow you to master it.
 }
+
+const NpmTarget = struct {
+    query: std.Target.Query,
+    /// Directory under packages/ (and the suffix of the npm package name).
+    pkg: []const u8,
+};
+
+/// Platforms shipped via npm. Keep in sync with:
+///  - PLATFORM_PACKAGES in packages/cli/bin/bpkg.js
+///  - optionalDependencies in packages/cli/package.json
+const npm_targets = [_]NpmTarget{
+    .{ .query = .{ .cpu_arch = .x86_64, .os_tag = .windows }, .pkg = "cli-win32-x64" },
+    .{ .query = .{ .cpu_arch = .aarch64, .os_tag = .windows }, .pkg = "cli-win32-arm64" },
+};

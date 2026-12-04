@@ -1,0 +1,25 @@
+{
+	"name": "@bedrock-package/cli",
+	"version": "0.0.1",
+	"description": "Toolkit for furthering MCBE development",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/bedrock-package/bedrock-package.git",
+		"directory": "packages/cli"
+	},
+	"license": "MIT",
+	"bin": {
+		"bpkg": "bin/bpkg.js"
+	},
+	"files": ["bin"],
+	"engines": {
+		"node": ">=18"
+	},
+	"optionalDependencies": {
+		"@bedrock-package/cli-win32-x64": "0.0.1",
+		"@bedrock-package/cli-win32-arm64": "0.0.1"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}
