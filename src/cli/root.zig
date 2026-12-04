@@ -3,6 +3,7 @@ const std = @import("std");
 const zli = @import("zli");
 
 const version = @import("version.zig");
+const scan = @import("scan.zig");
 
 pub fn build(init_options: zli.InitOptions) !*zli.Command {
     const root = try zli.Command.init(init_options, .{
@@ -13,6 +14,7 @@ pub fn build(init_options: zli.InitOptions) !*zli.Command {
 
     try root.addCommands(&.{
         try version.register(init_options),
+        try scan.register(init_options),
     });
 
     return root;
