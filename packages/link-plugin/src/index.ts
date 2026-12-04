@@ -3,7 +3,7 @@ import path from "node:path";
 import { Project } from "ts-morph";
 import type { Thenable, UnpluginInstance, UnpluginOptions } from "unplugin";
 import { createUnplugin } from "unplugin";
-import { applyArgPatches, RUNTIME_MODULE, runtimeSource } from "./patch";import type { BedrockUnpluginOptions } from "./types";
+import { applyArgPatches, applyGetterPatches, RUNTIME_MODULE, runtimeSource } from "./patch";import type { BedrockUnpluginOptions } from "./types";
 import { resolveOptions } from "./types";
 
 /**
@@ -91,11 +91,22 @@ export const unpluginFactory = (
 
 		transform(code: string, id: string): Thenable<TransformResult> {
 			const file = project.createSourceFile(id, code, { overwrite: true });
-			const patched = applyArgPatches(file);
-			if (patched === null) return { code, map: null };
+			// getters first so arg wraps wrap the already-rerouted reads
+			const usedSymbols: string[] = [];
+			const getterPatched = applyGetterPatches(file, usedSymbols);
+			const argPatched = applyArgPatches(file);
+			// the runtime module installs the symbol accessors, so every file
+			// importing @minecraft/server pulls it in — prepending puts its
+			// execution before user code reads any getter
+			const importsServer =
+				file.getImportDeclaration((d) => d.getModuleSpecifierValue() === "@minecraft/server") !==
+				undefined;
+			if (argPatched === null && getterPatched === null && !importsServer) {
+				return { code, map: null };
+			}
+			const names = ["correctNamespace", ...usedSymbols].join(", ");
 			return {
-				code: `import { correctNamespace } from "${RUNTIME_MODULE}";
-${patched}`,
+				code: `import { ${names} } from "${RUNTIME_MODULE}";\n${argPatched ?? getterPatched ?? code}`,
 				map: null,
 			};
 		},

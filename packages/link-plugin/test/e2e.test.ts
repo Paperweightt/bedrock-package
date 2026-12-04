@@ -21,4 +21,7 @@ it("plugs into rolldown and bundles a fixture script", async () => {
 	const code = output[0].code;
 
 	expect(code).toContain('correctNamespace("minecraft:pig")');
+	// getter reads are rerouted to symbol accessors installed by the runtime
+	expect(code).toContain("__bl_Block_typeId");
+	expect(code).toContain("Symbol(");
 });

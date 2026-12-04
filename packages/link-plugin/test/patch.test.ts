@@ -2,7 +2,14 @@ import { Project } from "ts-morph";
 import { describe, expect, it } from "vitest";
 import { MC_SERVER_DTS } from "./mc-server-dts";
 import type { ArgPatch } from "../src/patch";
-import { applyArgPatches, runtimeSource } from "../src/patch";
+import {
+	applyArgPatches,
+	applyGetterPatches,
+	correctNamespaceSource,
+	getterInstallerSource,
+	getterPatches,
+	symbolRegistrySource,
+} from "../src/patch";
 
 /** Runs the arg-patch pass over a snippet the same way the plugin does. */
 function transformCode(code: string, patches?: ArgPatch[]): string | null {
@@ -180,28 +187,166 @@ describe("applyArgPatches", () => {
 		});
 	});
 
+	/** Builds the correctNamespace helper from its generated source. */
+	const buildHelper = (namespace: string): (<T>(id: T | string) => T | string) => {
+		const src = correctNamespaceSource(namespace).replace("export function", "function");
+		return new Function(`${src}; return correctNamespace;`)();
+	};
+
 	describe("runtimeSource", () => {
-		const correctNamespace = (namespace: string): (<T>(id: T | string) => T | string) => {
-			const src = runtimeSource(namespace).replace("export function", "function");
-			return new Function(`${src}; return correctNamespace;`)();
-		};
 
 		it("throws errors on strings without a ':'", () => {
-			const fn = correctNamespace("mypack");
+			const fn = buildHelper("mypack");
 			expect(() => fn("minecraftpig")).toThrow();
 		});
 
 		it("leaves minecraft id untouched", () => {
-			const fn = correctNamespace("mypack");
+			const fn = buildHelper("mypack");
 			expect(fn("minecraft:pig")).toBe("minecraft:pig");
 			expect(fn("otherpack:pig")).toBe("mypack:pig");
 		});
 
 		it("passes non-strings through", () => {
-			const fn = correctNamespace("mypack");
+			const fn = buildHelper("mypack");
 			expect(fn(undefined)).toBeUndefined();
 			expect(fn(42)).toBe(42);
 			expect(fn(null)).toBeNull();
+		});
+	});
+
+	describe("getter rerouting", () => {
+		/** Builds the runtime symbols from their generated source (memoized: symbols are identity). */
+		let symbolsCache: Record<string, symbol> | undefined;
+		const buildSymbols = (): Record<string, symbol> => {
+			symbolsCache ??= (() => {
+				const src = symbolRegistrySource().replaceAll("export ", "");
+				const names = [...src.matchAll(/const\s+(\w+)\s*=\s*Symbol/g)].map((m) => m[1]);
+				return new Function(`${src}; return { ${names.join(", ")} };`)();
+			})();
+			return symbolsCache;
+		};
+
+		const install = (minecraft: Record<string, unknown>, namespace = "mypack"): void => {
+			const symbols = buildSymbols();
+			const names = Object.keys(symbols);
+			const fn = new Function(...names, "minecraft", "correctNamespace", getterInstallerSource());
+			fn(...names.map((n) => symbols[n]), minecraft, buildHelper(namespace));
+		};
+
+		const transformGetters = (code: string): { result: string | null; symbols: string[] } => {
+			const project = new Project({ useInMemoryFileSystem: true });
+			project.createSourceFile("node_modules/@minecraft/server/index.d.ts", MC_SERVER_DTS);
+			const file = project.createSourceFile("src/main.ts", code);
+			const symbols: string[] = [];
+			const result = applyGetterPatches(file, symbols);
+			return { result, symbols };
+		};
+
+		class FakeEntity {
+			get typeId(): string {
+				return "otherpack:pig";
+			}
+		}
+
+		it("installer adds symbol accessors reading the vanilla property", () => {
+			install({ Entity: FakeEntity });
+			const { __bl_Entity_typeId } = buildSymbols();
+			const entity = new FakeEntity();
+			expect(entity[__bl_Entity_typeId]).toBe("mypack:pig");
+			// the vanilla property stays untouched under its own name
+			expect(entity.typeId).toBe("otherpack:pig");
+		});
+
+		it("installer passes vanilla ids through", () => {
+			class Vanilla {
+				get typeId(): string {
+					return "minecraft:pig";
+				}
+			}
+			install({ Entity: Vanilla });
+			const { __bl_Entity_typeId } = buildSymbols();
+			expect(new Vanilla()[__bl_Entity_typeId]).toBe("minecraft:pig");
+		});
+
+		it("skips missing classes without throwing", () => {
+			expect(() => install({ Nothing: class {} })).not.toThrow();
+		});
+
+		it("rewrites plain getter reads", () => {
+			const { result, symbols } = transformGetters([
+				'import type { Entity } from "@minecraft/server";',
+				"declare const entity: Entity;",
+				"console.log(entity.typeId);",
+			].join("\n"));
+			expect(result).toContain("entity[__bl_Entity_typeId]");
+			expect(symbols).toContain("__bl_Entity_typeId");
+		});
+
+		it("reroutes every patched hop of a chain", () => {
+			const { result } = transformGetters([
+				'import type { Block } from "@minecraft/server";',
+				"declare const block: Block;",
+				"console.log(block.type.id);",
+			].join("\n"));
+			expect(result).toContain("block[__bl_Block_type][__bl_BlockType_id]");
+		});
+
+		it("rewrites destructuring to symbol keys", () => {
+			const { result, symbols } = transformGetters([
+				'import type { Entity } from "@minecraft/server";',
+				"declare const entity: Entity;",
+				"const { typeId } = entity;",
+			].join("\n"));
+			expect(result).toContain("const { [__bl_Entity_typeId]: typeId } = entity;");
+			expect(symbols).toContain("__bl_Entity_typeId");
+		});
+
+		it("keeps renames and defaults through destructuring", () => {
+			const { result } = transformGetters([
+				'import type { Entity } from "@minecraft/server";',
+				"declare const entity: Entity;",
+				'const { typeId: pig = "x" } = entity;',
+			].join("\n"));
+			expect(result).toContain('const { [__bl_Entity_typeId]: pig = "x" } = entity;');
+		});
+
+		it("reroutes reads through alias chains and inline calls", () => {
+			const { result } = transformGetters([
+				'import { world } from "@minecraft/server";',
+				'const overworld = world.getDimension("overworld");',
+				"const block = overworld.getBlock({ x: 0, y: 0, z: 0 });",
+				"console.log(block.typeId);",
+				"console.log(overworld.getBlock({ x: 1, y: 1, z: 1 }).typeId);",
+			].join("\n"));
+			expect(result).toContain("block[__bl_Block_typeId]");
+			expect(result).toContain("overworld.getBlock({ x: 1, y: 1, z: 1 })[__bl_Block_typeId]");
+		});
+
+		it("leaves locals of the same shape untouched", () => {
+			const { result } = transformGetters([
+				"class Entity { typeId = \"local:pig\"; }",
+				"const entity = new Entity();",
+				"console.log(entity.typeId);",
+			].join("\n"));
+			expect(result).toBeNull();
+		});
+
+		it("leaves assignment targets untouched", () => {
+			const { result } = transformGetters([
+				'import type { Entity } from "@minecraft/server";',
+				"declare const entity: Entity;",
+				'entity.typeId = "otherpack:pig";',
+			].join("\n"));
+			expect(result).toBeNull();
+		});
+
+		it("leaves method calls untouched", () => {
+			const { result } = transformGetters([
+				'import type { Block } from "@minecraft/server";',
+				"declare const block: Block;",
+				'block.setBlockType("minecraft:grass");',
+			].join("\n"));
+			expect(result).toBeNull();
 		});
 	});
 });

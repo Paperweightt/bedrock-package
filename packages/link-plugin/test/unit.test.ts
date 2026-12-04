@@ -36,13 +36,26 @@ describe("transformInclude", () => {
 });
 
 describe("transform", () => {
-	it("passes code through for now (baseplate)", () => {
+	it("prepends the runtime import for files importing @minecraft/server", () => {
 		const plugin = unpluginFactory({ namespace: "test" });
 		const result = plugin.transform!('import "@minecraft/server";', "packs/bp/scripts/main.js") as {
 			code: string;
 		};
 
-		expect(result.code).toBe('import "@minecraft/server";');
+		// the runtime import comes first so prototype getter patches install
+		// before user code reads any getter
+		expect(result.code).toBe(
+			`import { correctNamespace } from "\0bedrock-link/runtime";\nimport "@minecraft/server";`,
+		);
+		expect(result.map).toBeNull();
+	});
+
+	it("passes files without @minecraft/server imports through", () => {
+		const plugin = unpluginFactory({ namespace: "test" });
+		const code = 'import helper from "other-lib";';
+		const result = plugin.transform!(code, "packs/bp/scripts/main.js") as { code: string };
+
+		expect(result.code).toBe(code);
 		expect(result.map).toBeNull();
 	});
 });
