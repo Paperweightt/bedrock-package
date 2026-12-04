@@ -10,6 +10,7 @@ interface Status {
 
 const mutex = new Mutex();
 let status: Partial<Status> = {};
+let first = true;
 
 export function test(name: string, callback: TestCallback): void {
 	void mutex.runExclusive(async () => {
@@ -39,6 +40,10 @@ export function assert<T>(a: T, b: NoInfer<T>): void {
 function logTest(): void {
 	if (status.pass === undefined || status.test === undefined) {
 		throw new Error("Assert called outside of a test");
+	}
+	if (first) {
+		world.sendMessage("====================");
+		first = false;
 	}
 
 	const pass = status.pass === true ? "§2success" : "§merror";

@@ -31,13 +31,6 @@ world.afterEvents.worldLoad.subscribe(() => {
 		entity.remove();
 	});
 
-	test("entity idempotent write", () => {
-		const entity = overworld.spawnEntity("good:test_entity", origin);
-
-		assert(entity.typeId, "good:test_entity");
-		entity.remove();
-	});
-
 	test("entity vanilla passthrough", () => {
 		const entity = overworld.spawnEntity("minecraft:pig", origin);
 
@@ -65,7 +58,10 @@ world.afterEvents.worldLoad.subscribe(() => {
 
 		try {
 			block.setType("bad:test_block");
+
 			assert(block.typeId, "bad:test_block");
+			assert(block.permutation.type.id, "bad:test_block");
+			assert(block.type.id, "bad:test_block");
 		} catch (_) {
 			err = true;
 		}

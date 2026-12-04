@@ -1,9 +1,9 @@
 {
 	"$schema": "https://json.schemastore.org/package.json",
-	"name": "sapi-wrap",
+	"name": "patch-server-e2e",
+	"description": "e2e tests for @bedrock-package/patch-server",
 	"version": "0.1.0",
 	"productName": "sapi-wrap",
-	"description": "script api wrapper test",
 	"type": "module",
 	"private": true,
 	"devDependencies": {
