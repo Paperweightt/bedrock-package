@@ -83,16 +83,9 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
-    const yuku = b.dependency("yuku", .{ .target = target, .optimize = optimize });
-    exe.root_module.addImport("parser", yuku.module("parser"));
-
     const zli_dep = b.dependency("zli", .{ .target = target, .optimize = optimize });
     const zli_mod = zli_dep.module("zli");
     exe.root_module.addImport("zli", zli_mod);
-
-    const minecraft_server_types = b.dependency("minecraft_server", .{});
-    const dts_file = minecraft_server_types.path("index.d.ts");
-    exe.root_module.addAnonymousImport("mc_server_dts", .{ .root_source_file = dts_file });
 
     // This declares intent for the executable to be installed into the
     // install prefix when running `zig build` (i.e. when executing the default
