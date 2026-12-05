@@ -1,4 +1,5 @@
 const std = @import("std");
+const manifest = @import("./manifest.zig").Manifest;
 const debug = std.debug;
 
 const WalkOptions = struct {
@@ -32,11 +33,17 @@ pub fn treeWalk(allocator: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, optio
                 else => return err,
             };
 
-            if (maybe_manifest) |manifest| {
-                const config = evaluateManifest(allocator, io, manifest) catch continue;
+            if (maybe_manifest) |manifest_file| {
+                const config = manifest.fromFile(allocator, io, manifest_file) catch continue;
                 defer config.deinit();
 
-                debug.print("{s}: {s}\n", .{ config.value.header.name, config.value.header.description });
+                debug.print("{s}: {s} ", .{ config.value.header.name, config.value.header.description });
+
+                switch (config.value.packType()) {
+                    .resource => debug.print("rp\n", .{}),
+                    .behavior => debug.print("bp\n", .{}),
+                    .other => debug.print("\n", .{}),
+                }
             }
         }
     }
@@ -72,29 +79,6 @@ fn evaluatePackage(allocator: std.mem.Allocator, io: std.Io, file: std.Io.File) 
 
     return std.json.parseFromSlice(
         Package,
-        allocator,
-        contents,
-        .{
-            .ignore_unknown_fields = true,
-            .allocate = .alloc_always,
-        },
-    );
-}
-
-const Manifest = struct {
-    header: struct { name: []const u8, description: []const u8, version: [3]u32 },
-};
-
-fn evaluateManifest(allocator: std.mem.Allocator, io: std.Io, file: std.Io.File) !std.json.Parsed(Manifest) {
-    const len = try file.length(io);
-    const size = std.math.cast(usize, len) orelse return error.FileTooBig;
-
-    const contents = try allocator.alloc(u8, size);
-    defer allocator.free(contents);
-
-    _ = try file.readPositionalAll(io, contents, 0);
-    return std.json.parseFromSlice(
-        Manifest,
         allocator,
         contents,
         .{
