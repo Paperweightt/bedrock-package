@@ -14,7 +14,7 @@ export default defineConfig({
 	format: ["esm"],
 	sourcemap: false,
 	plugins: [link({
-		namespace: "main",
+		namespace: "bad",
 		editNamespace: true,
 		sourceFiles: [],
 		dependencies: []

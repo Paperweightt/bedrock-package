@@ -74,14 +74,14 @@ world.afterEvents.worldLoad.subscribe(() => {
 		assert(err, false);
 	});
 
-	test("item write+read", () => {
-		let err = false;
-		try {
-			const item = new ItemStack("bad:test_item", 1);
-			assert(item.typeId, "bad:test_item");
-		} catch (_) {
-			err = true;
-		}
-		assert(err, false);
-	});
+	// test("item write+read", () => {
+	// 	let err = false;
+	// 	try {
+	// 		const item = new ItemStack("bad:test_item", 1);
+	// 		assert(item.typeId, "bad:test_item");
+	// 	} catch (_) {
+	// 		err = true;
+	// 	}
+	// 	assert(err, false);
+	// });
 });

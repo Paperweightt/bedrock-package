@@ -1,8 +1,8 @@
 {
 	"format_version": 2,
 	"header": {
-		"name": "sapi-wrap",
-		"description": "script api wrapper research",
+		"name": "link-plugin-test",
+		"description": "link-plugin-test",
 		"version": [1, 0, 0],
 		"uuid": "8d713233-ed45-421e-8448-299fe1357e6b",
 		"min_engine_version": [1, 20, 30]

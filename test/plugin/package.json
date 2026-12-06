@@ -14,7 +14,7 @@
 		"tsdown": "^0.23.2"
 	},
 	"dependencies": {
-		"@bedrock-package/link": "file:../../packages/link-plugin",
+		"@bedrock-package/link": "link:../../packages/link-plugin",
 		"@minecraft/math": "^2.2.11",
 		"@minecraft/vanilla-data": "^1.21.90"
 	}
