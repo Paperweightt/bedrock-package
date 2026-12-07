@@ -19,22 +19,11 @@ pub const Json = union(enum) {
         options: NamespaceOptions,
     ) !void {
         const ptrs = try self.getIdentifierPtrs(allocator);
+        const arena = self.getArena().allocator();
         defer allocator.free(ptrs);
 
         for (ptrs) |ptr| {
-            const namespace_len = std.mem.findScalar(u8, ptr.*, ':') orelse continue;
-            const old_namespace = ptr.*[0..namespace_len];
-
-            if (std.mem.eql(u8, old_namespace, "minecraft")) continue;
-
-            const type_id = ptr.*[namespace_len + 1 ..];
-            const arena = self.getArena().allocator();
-
-            if (options.inline_old) {
-                ptr.* = try std.mem.concat(arena, u8, &.{ namespace, ":", old_namespace, "__", type_id });
-            } else {
-                ptr.* = try std.mem.concat(arena, u8, &.{ namespace, ":", type_id });
-            }
+            ptr.* = try editNamespace(arena, ptr.*, namespace, options);
         }
     }
 
@@ -58,6 +47,34 @@ pub const Json = union(enum) {
         };
     }
 };
+
+// FIX: filter against every vanilla render_controller, animation_controller, animation, geometry
+// TODO: add index option functionality for duplicate namespace edge case
+fn editNamespace(allocator: std.mem.Allocator, identifier: []const u8, namespace: []const u8, options: NamespaceOptions) ![]const u8 {
+    if (std.mem.findScalar(u8, identifier, ':')) |len| {
+        const old_namespace = identifier[0..len];
+
+        if (std.mem.eql(u8, old_namespace, "minecraft")) return error.MinecraftNamespace;
+
+        const type_id = identifier[len + 1 ..];
+
+        if (options.inline_old) {
+            return try std.mem.concat(allocator, u8, &.{ namespace, ":", old_namespace, "__", type_id });
+        } else {
+            return try std.mem.concat(allocator, u8, &.{ namespace, ":", type_id });
+        }
+    } else if (std.mem.startsWith(u8, identifier, "controller.animation.")) {
+        return try std.mem.concat(allocator, u8, &.{ "controller.animation.", namespace, identifier[20..] });
+    } else if (std.mem.startsWith(u8, identifier, "controller.render.")) {
+        return try std.mem.concat(allocator, u8, &.{ "controller.render.", namespace, identifier[17..] });
+    } else if (std.mem.startsWith(u8, identifier, "geometry.")) {
+        return try std.mem.concat(allocator, u8, &.{ "geometry.", namespace, identifier[8..] });
+    } else if (std.mem.startsWith(u8, identifier, "animation.")) {
+        return try std.mem.concat(allocator, u8, &.{ "animation.", namespace, identifier[9..] });
+    }
+
+    return error.InvalidNamespace;
+}
 
 pub fn WithExtra(comptime T: type) type {
     return struct {
@@ -177,105 +194,27 @@ fn captureRawValue(allocator: std.mem.Allocator, source: *std.json.Scanner) ![]c
 test {
     var allocator = std.testing.allocator;
 
-    const slice =
-        \\{
-        \\  "format_version": "1.10.0",
-        \\  "minecraft:attachable": {
-        \\    "description": {
-        \\      "identifier": "custom:bow",
-        \\      "materials": {
-        \\        "default": "entity_alphatest",
-        \\        "enchanted": "entity_alphatest_glint"
-        \\      },
-        \\      "textures": {
-        \\        "default": "textures/items/bow_standby",
-        \\        "bow_pulling_0": "textures/items/bow_pulling_0",
-        \\        "bow_pulling_1": "textures/items/bow_pulling_1",
-        \\        "bow_pulling_2": "textures/items/bow_pulling_2",
-        \\        "enchanted": "textures/misc/enchanted_item_glint"
-        \\      },
-        \\      "geometry": {
-        \\        "default": "geometry.bow_standby",
-        \\        "bow_pulling_0": "geometry.bow_pulling_0",
-        \\        "bow_pulling_1": "geometry.bow_pulling_1",
-        \\        "bow_pulling_2": "geometry.bow_pulling_2"
-        \\      },
-        \\      "animations": {
-        \\        "wield": "animation.bow.wield",
-        \\        "wield_first_person_pull": "animation.bow.wield_first_person_pull"
-        \\      },
-        \\      "scripts": {
-        \\        "pre_animation": [
-        \\          "variable.charge_amount = math.clamp((query.main_hand_item_max_duration - (query.main_hand_item_use_duration - query.frame_alpha + 1.0)) / 10.0, 0.0, 1.0f);"
-        \\        ],
-        \\        "animate": [
-        \\          "wield",
-        \\          {
-        \\            "wield_first_person_pull": "query.main_hand_item_use_duration > 0.0f && c.is_first_person"
-        \\          }
-        \\        ]
-        \\      },
-        \\      "render_controllers": [ "controller.render.bow" ]
-        \\    }
-        \\  }
-        \\}
-    ;
+    const animation = try editNamespace(allocator, "animation.duck", "test", .{});
+    defer allocator.free(animation);
+    std.debug.assert(std.mem.eql(u8, animation, "animation.test.duck"));
 
-    // const expected_out =
-    //     \\{
-    //     \\  "format_version": "1.10.0",
-    //     \\  "minecraft:attachable": {
-    //     \\    "description": {
-    //     \\      "identifier": "test:custom__bow",
-    //     \\      "materials": {
-    //     \\        "default": "entity_alphatest",
-    //     \\        "enchanted": "entity_alphatest_glint"
-    //     \\      },
-    //     \\      "textures": {
-    //     \\        "default": "textures/items/bow_standby",
-    //     \\        "bow_pulling_0": "textures/items/bow_pulling_0",
-    //     \\        "bow_pulling_1": "textures/items/bow_pulling_1",
-    //     \\        "bow_pulling_2": "textures/items/bow_pulling_2",
-    //     \\        "enchanted": "textures/misc/enchanted_item_glint"
-    //     \\      },
-    //     \\      "geometry": {
-    //     \\        "default": "geometry.bow_standby",
-    //     \\        "bow_pulling_0": "geometry.test.bow_pulling_0",
-    //     \\        "bow_pulling_1": "geometry.test.bow_pulling_1",
-    //     \\        "bow_pulling_2": "geometry.test.bow_pulling_2"
-    //     \\      },
-    //     \\      "animations": {
-    //     \\        "wield": "animation.test.bow.wield",
-    //     \\        "wield_first_person_pull": "animation.bow.test.wield_first_person_pull"
-    //     \\      },
-    //     \\      "scripts": {
-    //     \\        "pre_animation": [
-    //     \\          "variable.charge_amount = math.clamp((query.main_hand_item_max_duration - (query.main_hand_item_use_duration - query.frame_alpha + 1.0)) / 10.0, 0.0, 1.0f);"
-    //     \\        ],
-    //     \\        "animate": [
-    //     \\          "wield",
-    //     \\          {
-    //     \\            "wield_first_person_pull": "query.main_hand_item_use_duration > 0.0f && c.is_first_person"
-    //     \\          }
-    //     \\        ]
-    //     \\      },
-    //     \\      "render_controllers": [ "controller.render.test.bow" ]
-    //     \\    }
-    //     \\  }
-    //     \\}
-    // ;
+    const geometry = try editNamespace(allocator, "geometry.duck", "test", .{});
+    defer allocator.free(geometry);
+    std.debug.assert(std.mem.eql(u8, geometry, "geometry.test.duck"));
 
-    var attachable: Json = .{ .attachable = try Attachable.fromSlice(allocator, slice) };
-    defer attachable.deinit();
+    const animation_controller = try editNamespace(allocator, "controller.animation.duck", "test", .{});
+    defer allocator.free(animation_controller);
+    std.debug.assert(std.mem.eql(u8, animation_controller, "controller.animation.test.duck"));
 
-    try attachable.setNamespace(allocator, "test", .{ .inline_old = true });
+    const render_controller = try editNamespace(allocator, "controller.render.duck", "test", .{});
+    defer allocator.free(render_controller);
+    std.debug.assert(std.mem.eql(u8, render_controller, "controller.render.test.duck"));
 
-    const out = try attachable.stringify(allocator, .{
-        .whitespace = .indent_2,
-    });
-    defer allocator.free(out);
+    const identifier = try editNamespace(allocator, "old:duck", "test", .{});
+    defer allocator.free(identifier);
+    std.debug.assert(std.mem.eql(u8, identifier, "test:duck"));
 
-    // std.debug.assert(std.mem.eql(u8, out, expected_out));
-
-    std.debug.print("{s}", .{out});
+    const identifier_preserved = try editNamespace(allocator, "old:duck", "test", .{ .inline_old = true });
+    defer allocator.free(identifier_preserved);
+    std.debug.assert(std.mem.eql(u8, identifier_preserved, "test:old__duck"));
 }
