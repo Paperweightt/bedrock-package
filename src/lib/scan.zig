@@ -1,5 +1,5 @@
 const std = @import("std");
-const manifest = @import("./manifest.zig").Manifest;
+const manifest = @import("objects/manifest.zig").Manifest;
 const debug = std.debug;
 
 const WalkOptions = struct {
