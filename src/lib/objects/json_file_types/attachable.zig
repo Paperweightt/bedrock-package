@@ -2,13 +2,11 @@ const std = @import("std");
 const WithExtra = @import("json.zig").WithExtra;
 
 pub const Json = WithExtra(struct {
-    format_version: []const u8,
     @"minecraft:attachable": WithExtra(struct {
         description: WithExtra(struct {
             identifier: []const u8,
             geometry: std.json.ArrayHashMap([]const u8) = .{},
             animations: std.json.ArrayHashMap([]const u8) = .{},
-            animation_controllers: std.json.ArrayHashMap([]const u8) = .{},
             render_controllers: [][]const u8 = &.{},
         }),
     }),
@@ -36,7 +34,6 @@ pub const Attachable = struct {
         var ptrs: std.ArrayList(*[]const u8) = .empty;
         var geometry_it = self.json.value.known.@"minecraft:attachable".known.description.known.geometry.map.iterator();
         var animation_it = self.json.value.known.@"minecraft:attachable".known.description.known.animations.map.iterator();
-        // var animation_controller_it = self.json.value.known.@"minecraft:attachable".known.description.known.animation_controller.map.iterator();
 
         try ptrs.append(allocator, &self.json.value.known.@"minecraft:attachable".known.description.known.identifier);
 
@@ -47,9 +44,6 @@ pub const Attachable = struct {
         while (animation_it.next()) |entry| {
             try ptrs.append(allocator, entry.value_ptr);
         }
-        // while (animation_controller_it.next()) |entry| {
-        //     try ptrs.append(allocator, entry.value_ptr);
-        // }
 
         for (self.json.value.known.@"minecraft:attachable".known.description.known.render_controllers) |*entry| {
             try ptrs.append(allocator, entry);
