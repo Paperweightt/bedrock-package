@@ -1,5 +1,5 @@
 const std = @import("std");
-const WithExtra = @import("json.zig").WithExtra;
+const WithExtra = @import("json_helpers.zig").WithExtra;
 
 pub const Json = WithExtra(struct {
     @"minecraft:attachable": WithExtra(struct {
