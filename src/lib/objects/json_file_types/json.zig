@@ -1,10 +1,14 @@
 const std = @import("std");
-const Attachable = @import("attachable.zig").Attachable;
 
 const NamespaceOptions = struct { inline_old: bool = false, id: u8 = 0 };
 
 pub const Json = union(enum) {
-    attachable: Attachable,
+    attachable: @import("attachable.zig").Attachable,
+    animation: @import("animation.zig").Animation,
+    animation_controller: @import("animation_controller.zig").AnimationController,
+    entity_behavior: @import("entity_behavior.zig").EntityBehavior,
+    entity_resource: @import("entity_resource.zig").EntityResource,
+    block_behavior: @import("block_behavior.zig").BlockBehavior,
 
     pub fn getIdentifierPtrs(self: *Json, allocator: std.mem.Allocator) ![]*[]const u8 {
         return switch (self.*) {
@@ -19,8 +23,9 @@ pub const Json = union(enum) {
         options: NamespaceOptions,
     ) !void {
         const ptrs = try self.getIdentifierPtrs(allocator);
-        const arena = self.getArena().allocator();
         defer allocator.free(ptrs);
+
+        const arena = self.getArena().allocator();
 
         for (ptrs) |ptr| {
             ptr.* = editNamespace(arena, ptr.*, namespace, options) catch continue;
@@ -28,11 +33,9 @@ pub const Json = union(enum) {
     }
 
     pub fn stringify(self: Json, allocator: std.mem.Allocator, options: std.json.Stringify.Options) ![]const u8 {
-        const value = switch (self) {
-            inline else => |impl| impl.json.value,
+        return switch (self) {
+            inline else => |impl| try std.json.Stringify.valueAlloc(allocator, impl.json.value, options),
         };
-
-        return try std.json.Stringify.valueAlloc(allocator, value, options);
     }
 
     pub fn getArena(self: *Json) *std.heap.ArenaAllocator {

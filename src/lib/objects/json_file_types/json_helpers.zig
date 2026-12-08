@@ -1,5 +1,13 @@
 const std = @import("std");
 
+pub fn WithExtraOrLiteral(comptime T: type) type {
+    return union(enum) {
+        extra: WithExtra(T),
+        string: []const u8,
+        number: i32,
+    };
+}
+
 pub const NamedController = struct {
     name: []const u8,
     value: []const u8,
@@ -31,7 +39,7 @@ pub const NamedController = struct {
 pub fn WithExtra(comptime T: type) type {
     return struct {
         known: T,
-        extra: []const RawEntry,
+        extra: []RawEntry,
 
         pub const RawEntry = struct {
             key: []const u8,
@@ -42,7 +50,6 @@ pub fn WithExtra(comptime T: type) type {
 
         pub fn jsonParse(
             allocator: std.mem.Allocator,
-            /// *std.json.Scanner or *std.json.Reader
             source: *std.json.Scanner,
             options: std.json.ParseOptions,
         ) !Self {

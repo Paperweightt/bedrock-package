@@ -1,11 +1,15 @@
 const std = @import("std");
 
-pub const scan = @import("./lib/scan.zig");
-pub const manifest = @import("./lib/manifest.zig");
+pub const json = @import("./lib/objects/json_file_types/json.zig");
 
-// Pull the file into the test binary so its `test` blocks are discovered,
-// even if nothing else references it (Zig skips unreferenced decls).
 test {
-    _ = scan;
-    _ = manifest;
+    _ = json;
+
+    _ = @import("./lib/objects/json_file_types/entity_behavior.zig");
+    _ = @import("./lib/objects/json_file_types/animation.zig");
+    _ = @import("./lib/objects/json_file_types/animation_controller.zig");
+    _ = @import("./lib/objects/json_file_types/attachable.zig");
+    _ = @import("./lib/objects/json_file_types/block_behavior.zig");
+    _ = @import("./lib/objects/json_file_types/entity_resource.zig");
+    _ = @import("./lib/objects/json_file_types/block_behavior.zig");
 }
