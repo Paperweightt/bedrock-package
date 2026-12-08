@@ -1,9 +1,0 @@
-{
-	"format_version": "1.26.0",
-	"minecraft:entity": {
-		"description": {
-			"identifier": "good:test_entity",
-			"is_summonable": true
-		}
-	}
-}

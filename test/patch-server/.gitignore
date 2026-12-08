@@ -1,7 +1,0 @@
-# Compiled output directories
-/dist
-/packs/BP/scripts/main.js
-generated/
-
-# Dependencies
-/node_modules
