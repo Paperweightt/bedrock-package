@@ -5,13 +5,6 @@
 
 ---
 
-## Dependencies
-
-- [rclone union](https://rclone.org/)
-- [winfsp](https://winfsp.dev/) (Windows Only)
-
----
-
 ## User Guide
 
 ### Download
@@ -33,20 +26,20 @@ import * as esbuild from "esbuild";
 import link from "@bedrock-package/link/esbuild";
 
 await esbuild.build({
-	entryPoints: ["src/main.ts"],
-	outfile: "bp/scripts/main.js",
-	bundle: true,
-	minify: true,
-	platform: "node",
-	format: "esm",
-	plugins: [
-		link({
-			entryPacks: ["./packs/rp/", "./packs/bp/"],
-			dependencies: ["@bedrock-package/dependency-test-mcaddon"],
-			editNamespace: true, // if set to true namespace is required
-			namespace: "your-namepsace",
-		}),
-	],
+    entryPoints: ["src/main.ts"],
+    outfile: "bp/scripts/main.js",
+    bundle: true,
+    minify: true,
+    platform: "node",
+    format: "esm",
+    plugins: [
+        link({
+            entryPacks: ["./packs/rp/", "./packs/bp/"],
+            dependencies: ["@bedrock-package/dependency-test-mcaddon"],
+            editNamespace: true, // if set to true namespace is required
+            namespace: "your-namepsace",
+        }),
+    ],
 });
 ```
 
@@ -56,17 +49,17 @@ Example `package.json` snippets without bundling depedency packages:
 
 ```json package.json
 {
-	"scripts": {
-		"build": "some build script",
-		"prepare": "npm run build"
-	},
-	"files": ["packs/rp/", "packs/bp/"],
-	"exports": {
-		".": {
-			"types": "./packs/bp/scripts/main.d.ts",
-			"default": "./packs/bp/scripts/main.js"
-		}
-	}
+    "scripts": {
+        "build": "some build script",
+        "prepare": "npm run build"
+    },
+    "files": ["packs/rp/", "packs/bp/"],
+    "exports": {
+        ".": {
+            "types": "./packs/bp/scripts/main.d.ts",
+            "default": "./packs/bp/scripts/main.js"
+        }
+    }
 }
 ```
 
@@ -74,17 +67,17 @@ Example `package.json` snippets to export with external dependencies:
 
 ```json package.json
 {
-	"scripts": {
-		"build": "some build script",
-		"prepare": "npm run build; bpkg libexport ./bedrock-package.config.ts"
-	},
-	"files": ["dist/packs/rp/", "dist/packs/bp/"],
-	"exports": {
-		".": {
-			"types": "./dist/packs/bp/scripts/main.d.ts",
-			"default": "./dist/packs/bp/scripts/main.js"
-		}
-	}
+    "scripts": {
+        "build": "some build script",
+        "prepare": "npm run build; bpkg libexport ./bedrock-package.config.ts"
+    },
+    "files": ["dist/packs/rp/", "dist/packs/bp/"],
+    "exports": {
+        ".": {
+            "types": "./dist/packs/bp/scripts/main.d.ts",
+            "default": "./dist/packs/bp/scripts/main.js"
+        }
+    }
 }
 ```
 
