@@ -1,6 +1,6 @@
 # Compiled output directories
 /dist
-/packs/BP/scripts/main.js
+/packs/BP/scripts/
 generated/
 
 # Dependencies
