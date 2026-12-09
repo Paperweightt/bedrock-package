@@ -1,7 +1,13 @@
 const std = @import("std");
 const WithExtra = @import("json_helpers.zig").WithExtra;
 
-pub const Json = WithExtra(struct { @"minecraft:block_culling_rules": WithExtra(struct { description: struct { identifier: []const u8 } }) });
+pub const Json = WithExtra(struct {
+    @"minecraft:block_culling_rules": WithExtra(struct {
+        description: struct {
+            identifier: []const u8,
+        },
+    }),
+});
 
 pub const BlockCulling = struct {
     json: std.json.Parsed(Json),

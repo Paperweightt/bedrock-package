@@ -8,7 +8,14 @@ const WithExtra = @import("json_helpers.zig").WithExtra;
 // minecraft:placement_direction(trait)   │ blocks_to_corner_with     │ block references
 
 pub const Json = WithExtra(struct {
-    @"minecraft:block": WithExtra(struct { description: WithExtra(struct { identifier: []const u8 }), components: WithExtra(struct { @"minecraft:geometry": ?[]const u8 = null }) }),
+    @"minecraft:block": WithExtra(struct {
+        description: WithExtra(struct {
+            identifier: []const u8,
+        }),
+        components: WithExtra(struct {
+            @"minecraft:geometry": ?[]const u8 = null,
+        }),
+    }),
 });
 
 pub const BlockBehavior = struct {
