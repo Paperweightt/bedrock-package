@@ -6,16 +6,20 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
     const cmd = try zli.Command.init(init_options, .{
         .name = "scan",
         .shortcut = "s",
-        .description = "Scan folder for installed dependencies.",
+        .description = "Scan a folder for installed dependencies",
     }, show);
 
-    try cmd.addPositionalArg(.{ .name = "path", .description = "location to start scanning at", .required = false });
+    try cmd.addPositionalArg(.{
+        .name = "path",
+        .description = "path to scan",
+        .required = false,
+    });
 
     return cmd;
 }
 
 fn show(ctx: zli.CommandContext) !void {
-    const path = ctx.getArg("path") orelse ".";
+    const path = ctx.isFlagSet("path") orelse ".";
 
     var dir = try std.Io.Dir.cwd().openDir(
         ctx.io,
