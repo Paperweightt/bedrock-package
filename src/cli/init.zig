@@ -159,7 +159,7 @@ fn addPackage(ctx: zli.CommandContext, versions: Versions) !void {
         try package.devDependencies.map.put(ctx.allocator, "esbuild", "^0.25.5");
     }
 
-    const out = try std.json.Stringify.valueAlloc(ctx.allocator, package, .{ .whitespace = .indent_4 });
+    const out = try std.json.Stringify.valueAlloc(ctx.allocator, package, .{ .whitespace = .indent_2 });
 
     try file.writeStreamingAll(ctx.io, out);
 }
@@ -229,7 +229,7 @@ fn getManifests(
             .{ .module = .{ .module_name = "@minecraft/server-ui", .version = versions.ui } },
             .{ .header = .{ .uuid = .{ .bytes = rp_uuid } } },
         },
-    }, .{ .whitespace = .indent_4 });
+    }, .{ .whitespace = .indent_2 });
 
     const rp = try std.json.Stringify.valueAlloc(allocator, Manifest.Resource{
         .header = .{
@@ -243,7 +243,7 @@ fn getManifests(
         .dependencies = &.{
             .{ .uuid = .{ .bytes = bp_uuid } },
         },
-    }, .{ .whitespace = .indent_4 });
+    }, .{ .whitespace = .indent_2 });
 
     return .{ .bp = bp, .rp = rp };
 }
@@ -269,7 +269,7 @@ fn addTsconfig(ctx: zli.CommandContext) !void {
 
         tsconfig.exclude = exclude.items;
 
-        const json = try std.json.Stringify.valueAlloc(ctx.allocator, tsconfig, .{ .whitespace = .indent_4 });
+        const json = try std.json.Stringify.valueAlloc(ctx.allocator, tsconfig, .{ .whitespace = .indent_2 });
         defer ctx.allocator.free(json);
 
         try file.writeStreamingAll(ctx.io, json);
