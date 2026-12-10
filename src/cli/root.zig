@@ -1,4 +1,3 @@
-// src/cli/root.zig
 const std = @import("std");
 const zli = @import("zli");
 

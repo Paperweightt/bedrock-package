@@ -2,6 +2,7 @@ const std = @import("std");
 const zli = @import("zli");
 const Manifest = @import("../lib/json/manifest.zig");
 const Package = @import("../lib/json/package.zig").Package;
+const Tsconfig = @import("../lib/json/tsconfig.zig").Tsconfig;
 
 pub fn register(init_options: zli.InitOptions) !*zli.Command {
     const cmd = try zli.Command.init(init_options, .{
@@ -49,47 +50,82 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
         .default_value = .{ .Bool = false },
     });
 
+    try cmd.addFlag(.{
+        .name = "clear",
+        .description = "Clear target directory",
+        .type = .Bool,
+        .default_value = .{ .Bool = false },
+    });
+
     return cmd;
 }
 
 fn getName(ctx: zli.CommandContext) ![]const u8 {
-    var name = ctx.getArg("name") orelse "auto";
+    const name = ctx.flag("name", []const u8);
 
     if (std.mem.eql(u8, name, "auto")) {
         const cwd_path = try std.process.currentPathAlloc(ctx.io, ctx.allocator);
         defer ctx.allocator.free(cwd_path);
 
-        name = std.fs.path.basename(cwd_path);
+        return try ctx.allocator.dupe(u8, std.fs.path.basename(cwd_path));
     }
 
-    return name;
+    return try ctx.allocator.dupe(u8, name);
 }
 
 fn init(ctx: zli.CommandContext) !void {
+    const clear = ctx.flag("clear", bool);
+
+    if (clear) {
+        var dir = try std.Io.Dir.cwd().openDir(ctx.io, ".", .{ .iterate = true });
+        defer dir.close(ctx.io);
+
+        var it = dir.iterate();
+        while (try it.next(ctx.io)) |entry| {
+            try dir.deleteTree(ctx.io, entry.name);
+        }
+    }
+
     try addBundler(ctx);
     try addTsconfig(ctx);
     try addPacks(ctx);
     try addPackage(ctx);
+    try addSrc(ctx);
+}
+
+fn addSrc(ctx: zli.CommandContext) !void {
+    var dir = try std.Io.Dir.cwd().createDirPathOpen(ctx.io, "src", .{});
+    defer dir.close(ctx.io);
+
+    var file = try dir.createFile(ctx.io, "main.ts", .{});
+    defer file.close(ctx.io);
 }
 
 fn addPackage(ctx: zli.CommandContext) !void {
-    const description = ctx.getArg("description") orelse "none";
-    const bundler = ctx.getArg("bundler") orelse "tsdown";
-
+    const description = ctx.flag("description", []const u8);
+    const bundler = ctx.flag("bundler", []const u8);
+    const extras = ctx.flag("extras", bool);
     const name = try getName(ctx);
     defer ctx.allocator.free(name);
 
     const file = try std.Io.Dir.cwd().createFile(ctx.io, "package.json", .{});
     var package = Package{ .name = name, .description = description };
 
-    try package.dependencies.map.put(ctx.allocator, "@minecraft/server", "^2.0.0");
-    try package.dependencies.map.put(ctx.allocator, "@minecraft/server-ui", "^2.0.0");
-    try package.dependencies.map.put(ctx.allocator, "@types/node", "^26.6.5");
+    try package.devDependencies.map.put(ctx.allocator, "@minecraft/server", "^2.0.0");
+    try package.devDependencies.map.put(ctx.allocator, "@minecraft/server-ui", "^2.0.0");
+    try package.devDependencies.map.put(ctx.allocator, "@types/node", "^26.6.5");
+
+    if (extras) {
+        try package.devDependencies.map.put(ctx.allocator, "@paperweightt/bedrock-types", "^0.1.0");
+
+        try package.dependencies.map.put(ctx.allocator, "@minecraft/math", "^2.2.11");
+        try package.dependencies.map.put(ctx.allocator, "@minecraft/vanilla-data", "^1.21.90");
+    }
 
     if (std.mem.eql(u8, bundler, "tsdown")) {
-        try package.dependencies.map.put(ctx.allocator, "tsdown", "^0.23.2");
+        try package.devDependencies.map.put(ctx.allocator, "tsdown", "^0.23.2");
     } else if (std.mem.eql(u8, bundler, "esbuild")) {
-        try package.dependencies.map.put(ctx.allocator, "esbuild", "^0.25.5");
+        try package.devDependencies.map.put(ctx.allocator, "esbuild", "^0.25.5");
     }
 
     const out = try std.json.Stringify.valueAlloc(ctx.allocator, package, .{ .whitespace = .indent_4 });
@@ -101,10 +137,10 @@ fn addPacks(ctx: zli.CommandContext) !void {
     const packs = try std.Io.Dir.cwd().createDirPathOpen(ctx.io, "packs", .{});
     defer packs.close(ctx.io);
 
-    const resource = try packs.createDirPathOpen(ctx.io, "resource", .{});
+    const resource = try packs.createDirPathOpen(ctx.io, "rp", .{});
     defer resource.close(ctx.io);
 
-    const behavior = try packs.createDirPathOpen(ctx.io, "behavior", .{});
+    const behavior = try packs.createDirPathOpen(ctx.io, "bp", .{});
     defer behavior.close(ctx.io);
 
     const resource_manifest = try resource.createFile(ctx.io, "manifest.json", .{});
@@ -113,7 +149,7 @@ fn addPacks(ctx: zli.CommandContext) !void {
     const behavior_manifest = try behavior.createFile(ctx.io, "manifest.json", .{});
     defer behavior_manifest.close(ctx.io);
 
-    const description = ctx.getArg("description") orelse "none";
+    const description = ctx.flag("description", []const u8);
     const name = try getName(ctx);
     defer ctx.allocator.free(name);
 
@@ -150,6 +186,7 @@ fn getManifests(
         },
         .dependencies = &.{
             .{ .module = .{ .module_name = "@minecraft/server", .version = "2.11.0" } },
+            .{ .module = .{ .module_name = "@minecraft/server-ui", .version = "2.11.0" } },
             .{ .header = .{ .uuid = .{ .bytes = rp_uuid } } },
         },
     }, .{ .whitespace = .indent_4 });
@@ -175,32 +212,32 @@ fn addTsconfig(ctx: zli.CommandContext) !void {
     const add = ctx.flag("tsconfig", bool);
 
     if (add) {
+        const bundler = ctx.flag("bundler", []const u8);
+        var exclude: std.ArrayList([]const u8) = .empty;
+        var tsconfig = Tsconfig{ .compilerOptions = .{} };
         const file = try std.Io.Dir.cwd().createFile(ctx.io, "tsconfig.json", .{});
         defer file.close(ctx.io);
 
-        try file.writeStreamingAll(ctx.io,
-            \\{
-            \\    "$schema": "https://json.schemastore.org/tsconfig",
-            \\    "compilerOptions": {
-            \\        "target": "ESNext",
-            \\        "module": "esnext",
-            \\        "moduleResolution": "Bundler",
-            \\        "esModuleInterop": false,
-            \\        "forceConsistentCasingInFileNames": true,
-            \\        "allowJs": true,
-            \\        "strict": true,
-            \\        "skipLibCheck": true,
-            \\        "rootDir": "./src",
-            \\        "outDir": "./packs/BP/scripts"
-            \\    },
-            \\    "exclude": ["node_modules", "packs"]
-            \\}
-        );
+        try exclude.append(ctx.allocator, "node_modules");
+        try exclude.append(ctx.allocator, "packs/bp/scripts");
+
+        if (std.mem.eql(u8, bundler, "tsdown")) {
+            try exclude.append(ctx.allocator, "tsdown.config.ts");
+        } else if (std.mem.eql(u8, bundler, "esbuild")) {
+            try exclude.append(ctx.allocator, "esbuild.mjs");
+        }
+
+        tsconfig.exclude = exclude.items;
+
+        const json = try std.json.Stringify.valueAlloc(ctx.allocator, tsconfig, .{ .whitespace = .indent_4 });
+        defer ctx.allocator.free(json);
+
+        try file.writeStreamingAll(ctx.io, json);
     }
 }
 
 fn addBundler(ctx: zli.CommandContext) !void {
-    const bundler = ctx.getArg("bundler") orelse "tsdown";
+    const bundler = ctx.flag("bundler", []const u8);
 
     if (std.mem.eql(u8, bundler, "tsdown")) {
         const file = try std.Io.Dir.cwd().createFile(ctx.io, "tsdown.config.ts", .{});
@@ -218,7 +255,7 @@ fn addBundler(ctx: zli.CommandContext) !void {
             \\
             \\export default defineConfig({
             \\    entry: ["src/main.ts"],
-            \\    outDir: "./packs/BP/scripts",
+            \\    outDir: "./packs/bp/scripts",
             \\    format: ["esm"],
             \\    sourcemap: false,
             \\    deps: {
@@ -232,7 +269,7 @@ fn addBundler(ctx: zli.CommandContext) !void {
             \\});
         );
     } else if (std.mem.eql(u8, bundler, "esbuild")) {
-        const file = try std.Io.Dir.cwd().createFile(ctx.io, "tsdown.config.js", .{});
+        const file = try std.Io.Dir.cwd().createFile(ctx.io, "esbuild.mjs", .{});
         defer file.close(ctx.io);
 
         try file.writeStreamingAll(ctx.io,
@@ -243,7 +280,7 @@ fn addBundler(ctx: zli.CommandContext) !void {
             \\
             \\const config = {
             \\    entryPoints: ['src/main.ts'],
-            \\    outfile: 'packs/BP/scripts/main.js',
+            \\    outfile: 'packs/bp/scripts/main.js',
             \\    bundle: true,
             \\    minify: true,
             \\    platform: 'node',

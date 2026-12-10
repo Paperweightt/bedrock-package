@@ -19,7 +19,7 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
 }
 
 fn show(ctx: zli.CommandContext) !void {
-    const path = ctx.isFlagSet("path") orelse ".";
+    const path = ctx.getArg("path") orelse ".";
 
     var dir = try std.Io.Dir.cwd().openDir(
         ctx.io,
