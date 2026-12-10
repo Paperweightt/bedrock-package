@@ -3,6 +3,12 @@ const zli = @import("zli");
 const Manifest = @import("../lib/json/manifest.zig");
 const Package = @import("../lib/json/package.zig").Package;
 const Tsconfig = @import("../lib/json/tsconfig.zig").Tsconfig;
+const npm = @import("../lib/npm.zig");
+
+const Versions = struct {
+    server: []const u8,
+    ui: []const u8,
+};
 
 pub fn register(init_options: zli.InitOptions) !*zli.Command {
     const cmd = try zli.Command.init(init_options, .{
@@ -52,6 +58,7 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
 
     try cmd.addFlag(.{
         .name = "clear",
+        .shortcut = "c",
         .description = "Clear target directory",
         .type = .Bool,
         .default_value = .{ .Bool = false },
@@ -74,9 +81,16 @@ fn getName(ctx: zli.CommandContext) ![]const u8 {
 }
 
 fn init(ctx: zli.CommandContext) !void {
-    const clear = ctx.flag("clear", bool);
+    var client: std.http.Client = .{ .allocator = ctx.allocator, .io = ctx.io };
+    defer client.deinit();
+    const server = try npm.getDistTags(ctx.allocator, &client, "%40minecraft%2Fserver");
+    defer server.deinit();
+    const ui = try npm.getDistTags(ctx.allocator, &client, "%40minecraft%2Fserver-ui");
+    defer ui.deinit();
 
-    if (clear) {
+    const versions = Versions{ .ui = ui.value.latest, .server = server.value.latest };
+
+    if (ctx.flag("clear", bool)) {
         var dir = try std.Io.Dir.cwd().openDir(ctx.io, ".", .{ .iterate = true });
         defer dir.close(ctx.io);
 
@@ -88,8 +102,8 @@ fn init(ctx: zli.CommandContext) !void {
 
     try addBundler(ctx);
     try addTsconfig(ctx);
-    try addPacks(ctx);
-    try addPackage(ctx);
+    try addPacks(ctx, versions);
+    try addPackage(ctx, versions);
     try addSrc(ctx);
 }
 
@@ -101,7 +115,7 @@ fn addSrc(ctx: zli.CommandContext) !void {
     defer file.close(ctx.io);
 }
 
-fn addPackage(ctx: zli.CommandContext) !void {
+fn addPackage(ctx: zli.CommandContext, versions: Versions) !void {
     const description = ctx.flag("description", []const u8);
     const bundler = ctx.flag("bundler", []const u8);
     const extras = ctx.flag("extras", bool);
@@ -111,8 +125,8 @@ fn addPackage(ctx: zli.CommandContext) !void {
     const file = try std.Io.Dir.cwd().createFile(ctx.io, "package.json", .{});
     var package = Package{ .name = name, .description = description };
 
-    try package.devDependencies.map.put(ctx.allocator, "@minecraft/server", "^2.0.0");
-    try package.devDependencies.map.put(ctx.allocator, "@minecraft/server-ui", "^2.0.0");
+    try package.devDependencies.map.put(ctx.allocator, "@minecraft/server", versions.server);
+    try package.devDependencies.map.put(ctx.allocator, "@minecraft/server-ui", versions.ui);
     try package.devDependencies.map.put(ctx.allocator, "@types/node", "^26.6.5");
 
     if (extras) {
@@ -133,7 +147,7 @@ fn addPackage(ctx: zli.CommandContext) !void {
     try file.writePositionalAll(ctx.io, out, 0);
 }
 
-fn addPacks(ctx: zli.CommandContext) !void {
+fn addPacks(ctx: zli.CommandContext, versions: Versions) !void {
     const packs = try std.Io.Dir.cwd().createDirPathOpen(ctx.io, "packs", .{});
     defer packs.close(ctx.io);
 
@@ -153,7 +167,7 @@ fn addPacks(ctx: zli.CommandContext) !void {
     const name = try getName(ctx);
     defer ctx.allocator.free(name);
 
-    const manifests = try getManifests(ctx.allocator, ctx.io, description, name);
+    const manifests = try getManifests(ctx.allocator, ctx.io, description, name, versions);
     defer ctx.allocator.free(manifests.bp);
     defer ctx.allocator.free(manifests.rp);
 
@@ -171,6 +185,7 @@ fn getManifests(
     io: std.Io,
     description: []const u8,
     name: []const u8,
+    versions: Versions,
 ) !Manifests {
     const bp_uuid = generateUuidV4(io);
     const rp_uuid = generateUuidV4(io);
@@ -185,8 +200,8 @@ fn getManifests(
             .{ .uuid = .{ .bytes = generateUuidV4(io) } },
         },
         .dependencies = &.{
-            .{ .module = .{ .module_name = "@minecraft/server", .version = "2.11.0" } },
-            .{ .module = .{ .module_name = "@minecraft/server-ui", .version = "2.11.0" } },
+            .{ .module = .{ .module_name = "@minecraft/server", .version = versions.server } },
+            .{ .module = .{ .module_name = "@minecraft/server-ui", .version = versions.ui } },
             .{ .header = .{ .uuid = .{ .bytes = rp_uuid } } },
         },
     }, .{ .whitespace = .indent_4 });
