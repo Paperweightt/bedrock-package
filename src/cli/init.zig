@@ -4,6 +4,7 @@ const Manifest = @import("../lib/json/manifest.zig");
 const Package = @import("../lib/json/package.zig").Package;
 const Tsconfig = @import("../lib/json/tsconfig.zig").Tsconfig;
 const npm = @import("../lib/npm.zig");
+const icon = @embedFile("../assets/bundle.png");
 
 const Versions = struct {
     server: []const u8,
@@ -105,6 +106,22 @@ fn init(ctx: zli.CommandContext) !void {
     try addPacks(ctx, versions);
     try addPackage(ctx, versions);
     try addSrc(ctx);
+    try addGitignore(ctx);
+}
+
+fn addGitignore(ctx: zli.CommandContext) !void {
+    const file = try std.Io.Dir.cwd().createFile(ctx.io, ".gitignore", .{});
+    defer file.close(ctx.io);
+
+    try file.writeStreamingAll(ctx.io,
+        \\# Compiled output directories
+        \\/dist
+        \\/packs/bp/scripts/
+        \\generated/
+        \\
+        \\# Dependencies
+        \\/node_modules
+    );
 }
 
 fn addSrc(ctx: zli.CommandContext) !void {
@@ -144,7 +161,7 @@ fn addPackage(ctx: zli.CommandContext, versions: Versions) !void {
 
     const out = try std.json.Stringify.valueAlloc(ctx.allocator, package, .{ .whitespace = .indent_4 });
 
-    try file.writePositionalAll(ctx.io, out, 0);
+    try file.writeStreamingAll(ctx.io, out);
 }
 
 fn addPacks(ctx: zli.CommandContext, versions: Versions) !void {
@@ -156,6 +173,14 @@ fn addPacks(ctx: zli.CommandContext, versions: Versions) !void {
 
     const behavior = try packs.createDirPathOpen(ctx.io, "bp", .{});
     defer behavior.close(ctx.io);
+
+    const behavior_icon = try behavior.createFile(ctx.io, "icon.png", .{});
+    defer behavior_icon.close(ctx.io);
+    try behavior_icon.writeStreamingAll(ctx.io, icon);
+
+    const resource_icon = try resource.createFile(ctx.io, "icon.png", .{});
+    defer resource_icon.close(ctx.io);
+    try resource_icon.writeStreamingAll(ctx.io, icon);
 
     const resource_manifest = try resource.createFile(ctx.io, "manifest.json", .{});
     defer resource_manifest.close(ctx.io);
@@ -171,8 +196,8 @@ fn addPacks(ctx: zli.CommandContext, versions: Versions) !void {
     defer ctx.allocator.free(manifests.bp);
     defer ctx.allocator.free(manifests.rp);
 
-    try behavior_manifest.writePositionalAll(ctx.io, manifests.bp, 0);
-    try resource_manifest.writePositionalAll(ctx.io, manifests.rp, 0);
+    try behavior_manifest.writeStreamingAll(ctx.io, manifests.bp);
+    try resource_manifest.writeStreamingAll(ctx.io, manifests.rp);
 }
 
 const Manifests = struct {
