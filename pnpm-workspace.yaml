@@ -1,0 +1,9 @@
+packages:
+  - "packages/*"
+overrides:
+  "@bedrock-package/cli": link:packages/cli
+  "@bedrock-package/cli-win32-arm64": link:./packages/cli-win32-arm64
+  "@bedrock-package/cli-win32-x64": link:./packages/cli-win32-x64
+  "@bedrock-package/create": link:./packages/create
+  "@bedrock-package/create-win32-arm64": link:./packages/create-win32-arm64
+  "@bedrock-package/create-win32-x64": link:./packages/create-win32-x64

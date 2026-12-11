@@ -3,6 +3,7 @@
 zig-cache/
 zig-out/
 zig-pkg/
+/test/temp/
 
 # Object files & standalone compiled binaries
 *.o
@@ -11,6 +12,7 @@ zig-pkg/
 *.dylib
 *.dll
 *.exe
+*.tgz
 
 # ...except the shipped binaries in the npm platform packages
 packages/cli-win32-x64/bpkg.exe

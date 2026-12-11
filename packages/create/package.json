@@ -1,0 +1,25 @@
+{
+	"name": "@bedrock-package/create",
+	"version": "0.0.1",
+	"description": "Toolkit for furthering MCBE development",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/bedrock-package/bedrock-package.git",
+		"directory": "packages/create"
+	},
+	"license": "MIT",
+	"bin": {
+		"bpkg": "bin/bpkg.js"
+	},
+	"files": ["bin"],
+	"engines": {
+		"node": ">=18"
+	},
+	"optionalDependencies": {
+		"@bedrock-package/create-win32-x64": "workspace:*",
+		"@bedrock-package/create-win32-arm64": "workspace:*"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

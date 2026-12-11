@@ -16,8 +16,8 @@
 		"node": ">=18"
 	},
 	"optionalDependencies": {
-		"@bedrock-package/cli-win32-x64": "0.0.1",
-		"@bedrock-package/cli-win32-arm64": "0.0.1"
+		"@bedrock-package/cli-win32-x64": "workspace:*",
+		"@bedrock-package/cli-win32-arm64": "workspace:*"
 	},
 	"publishConfig": {
 		"access": "public"
