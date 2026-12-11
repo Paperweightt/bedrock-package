@@ -1,9 +1,10 @@
-# Zig build & cache directories
+# Build & cache directories
 .zig-cache/
 zig-cache/
 zig-out/
 zig-pkg/
 /test/temp/
+/node_modules
 
 # Object files & standalone compiled binaries
 *.o
