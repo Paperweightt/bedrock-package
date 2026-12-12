@@ -1,5 +1,18 @@
 const std = @import("std");
 
+const NpmTarget = struct {
+    query: std.Target.Query,
+    pkg: []const u8,
+};
+
+/// Platforms shipped via npm. Keep in sync with:
+///  - PLATFORM_PACKAGES in packages/cli/bin/bpkg.js
+///  - optionalDependencies in packages/cli/package.json
+const npm_targets = [_]NpmTarget{
+    .{ .query = .{ .cpu_arch = .x86_64, .os_tag = .windows }, .pkg = "win32-x64" },
+    .{ .query = .{ .cpu_arch = .aarch64, .os_tag = .windows }, .pkg = "win32-arm64" },
+};
+
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -26,6 +39,92 @@ pub fn build(b: *std.Build) void {
             },
         }),
     });
+
+    const zli_dep = b.dependency("zli", .{ .target = target, .optimize = optimize });
+    const zli_mod = zli_dep.module("zli");
+    exe.root_module.addImport("zli", zli_mod);
+
+    const zlob_dep = b.dependency("zlob", .{ .target = target, .optimize = optimize });
+
+    // Apply our local zlob patches at build time (survives dep cache re-fetch).
+    const zlob_patched_src = b.dependency("patch", .{
+        .source = zlob_dep.path("src"),
+        .patches = &[_]std.Build.LazyPath{
+            b.path("patches/zlob-mark.patch"),
+        },
+    }).namedLazyPath("patched");
+
+    // Rebuild zlob's internal module graph against the patched source dir.
+    // Mirrors zlob's own use_libc logic so MSVC/Android/mobile targets keep
+    // their libc-free stubs.
+    const zlob_use_libc = !(target.result.os.tag == .windows and target.result.abi == .msvc) and
+        !target.result.abi.isAndroid() and
+        !switch (target.result.os.tag) {
+            .ios, .tvos, .watchos, .visionos => true,
+            else => false,
+        };
+
+    const zlob_header_mod = blk: {
+        const c_header = b.addTranslateC(.{
+            .root_source_file = zlob_dep.path("include/zlob.h"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = zlob_use_libc,
+        });
+        if (!zlob_use_libc) {
+            c_header.defineCMacro("__STDC_HOSTED__", "0");
+        }
+        break :blk c_header.createModule();
+    };
+
+    const zlob_dirent_mod = b.addModule("zlob_dirent", .{
+        .root_source_file = zlob_patched_src.path(b, "walker/dirent.zig"),
+        .target = target,
+        .link_libc = zlob_use_libc,
+    });
+
+    const zlob_walker_mod = b.addModule("zlob_walker", .{
+        .root_source_file = zlob_patched_src.path(b, "walker.zig"),
+        .target = target,
+        .link_libc = zlob_use_libc,
+        .imports = &.{
+            .{ .name = "dirent", .module = zlob_dirent_mod },
+        },
+    });
+
+    const zlob_flags_mod = b.addModule("zlob_flags", .{
+        .root_source_file = zlob_patched_src.path(b, "flags.zig"),
+        .target = target,
+        .link_libc = zlob_use_libc,
+        .imports = &.{
+            .{ .name = "zlob_header", .module = zlob_header_mod },
+        },
+    });
+
+    const zlob_core_mod = b.addModule("zlob_core", .{
+        .root_source_file = zlob_patched_src.path(b, "zlob.zig"),
+        .target = target,
+        .link_libc = zlob_use_libc,
+        .imports = &.{
+            .{ .name = "walker", .module = zlob_walker_mod },
+            .{ .name = "zlob_flags", .module = zlob_flags_mod },
+            .{ .name = "dirent", .module = zlob_dirent_mod },
+            .{ .name = "zlob_header", .module = zlob_header_mod },
+        },
+    });
+
+    const zlob_mod = b.addModule("zlob", .{
+        .root_source_file = zlob_patched_src.path(b, "lib.zig"),
+        .target = target,
+        .link_libc = zlob_use_libc,
+        .imports = &.{
+            .{ .name = "zlob", .module = zlob_core_mod },
+            .{ .name = "zlob_flags", .module = zlob_flags_mod },
+        },
+    });
+
+    mod.addImport("zlob", zlob_mod);
+    exe.root_module.addImport("zlob", zlob_mod);
 
     //packages/*              -> @bedrock-package/cli (bin shim, optionalDependencies)
     //packages/*-win32-x64    -> @bedrock-package/cli-win32-x64 (bpkg.exe)
@@ -78,10 +177,6 @@ pub fn build(b: *std.Build) void {
         }
     }
 
-    const zli_dep = b.dependency("zli", .{ .target = target, .optimize = optimize });
-    const zli_mod = zli_dep.module("zli");
-    exe.root_module.addImport("zli", zli_mod);
-
     // This declares intent for the executable to be installed into the
     // install prefix when running `zig build` (i.e. when executing the default
     // step). By default the install prefix is `zig-out/` but can be overridden
@@ -117,6 +212,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_mod_tests.step);
     test_step.dependOn(&run_exe_tests.step);
 
+    run_mod_tests.has_side_effects = true;
+
     const alt_mod = b.createModule(.{ .root_source_file = b.path("src/create.zig"), .target = target });
     const alt_exe = b.addExecutable(.{ .name = "create", .root_module = alt_mod });
     const alt_run = b.addRunArtifact(alt_exe);
@@ -127,16 +224,3 @@ pub fn build(b: *std.Build) void {
     alt_run.step.dependOn(b.getInstallStep());
     alt_run.addPassthruArgs();
 }
-
-const NpmTarget = struct {
-    query: std.Target.Query,
-    pkg: []const u8,
-};
-
-/// Platforms shipped via npm. Keep in sync with:
-///  - PLATFORM_PACKAGES in packages/cli/bin/bpkg.js
-///  - optionalDependencies in packages/cli/package.json
-const npm_targets = [_]NpmTarget{
-    .{ .query = .{ .cpu_arch = .x86_64, .os_tag = .windows }, .pkg = "win32-x64" },
-    .{ .query = .{ .cpu_arch = .aarch64, .os_tag = .windows }, .pkg = "win32-arm64" },
-};

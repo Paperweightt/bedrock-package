@@ -8,10 +8,19 @@
             .url = "https://github.com/xcaeser/zli/archive/v7.1.0.tar.gz",
             .hash = "zli-7.1.0-LeUjpgQZAQCMktUS2JV2U01noOOweTI6ruanCWSr3Ub6",
         },
+        .zlob = .{
+            .url = "git+https://github.com/dmtrKovalenko/zlob#b7baa581fff190f8790d86a3dfc375bc1ad9e52c",
+            .hash = "zlob-1.8.3-zzE2laV0DABFx81hB4hDbFHfcL6gmkZIakRilrzWGCDi",
+        },
+        .patch = .{
+            .url = "git+https://github.com/marler8997/zig-patch#07e0704e8337e0525cbb9c02cc6ff94682129a64",
+            .hash = "patch-0.0.0-WCKjs9q1AADtBsFLsb_cWBxRMFbHol2iMsLyn0zizpJb",
+        },
     },
     .paths = .{
         "build.zig",
         "build.zig.zon",
         "src",
+        "patches",
     },
 }
