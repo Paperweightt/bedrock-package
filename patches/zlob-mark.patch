@@ -1,0 +1,21 @@
+diff --git a/zlob.zig b/zlob.zig
+index 9674a3e..821e8cc 100644
+--- a/zlob.zig
++++ b/zlob.zig
+@@ -1800,8 +1800,14 @@ fn walkBracedComponents(
+             if (is_final and directories_only and entry.kind != .directory) continue;
+ 
+             var path_buf: [4096]u8 = undefined;
+-            const subpath = buildPathInBuffer(&path_buf, current_dir, entry.name);
+-            if (subpath.len >= 4096) continue;
++            var subpath = buildPathInBuffer(&path_buf, current_dir, entry.name);
++            // ZLOB_MARK: append '/' to directory results in the final component
++            const needs_mark = is_final and flags.mark and entry.kind == .directory;
++            if (subpath.len >= 4096 - @as(usize, @intFromBool(needs_mark))) continue;
++            if (needs_mark) {
++                path_buf[subpath.len] = '/';
++                subpath = path_buf[0 .. subpath.len + 1];
++            }
+ 
+             try walkBracedComponents(
+                 allocator,
