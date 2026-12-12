@@ -2,23 +2,33 @@
 
 ## Init
 
-| Flag            | Shorthand | Type                | Default  | Description                                             |
-| --------------- | --------- | ------------------- | -------- | ------------------------------------------------------- |
-| `--bundler`     | `-b`      | `tsdown or esbuild` | `tsdown` | Bundler to use                                          |
-| `--tsconfig`    | `-t`      | `bool`              | `true`   | Add a tsconfig                                          |
-| `--name`        | `-n`      | `string`            | `auto`   | name used in packge.json and manifest.json files        |
-| `--description` | `-d`      | `string`            | `none`   | description used in packge.json and manifest.json files |
+| Flag            | Shorthand | Type                | Default  | Description                                                                           |
+| --------------- | --------- | ------------------- | -------- | ------------------------------------------------------------------------------------- |
+| `--bundler`     | `-b`      | `tsdown or esbuild` | `tsdown` | Bundler to use                                                                        |
+| `--name`        | `-n`      | `string`            | `auto`   | Name used in packge.json and manifest.json files                                      |
+| `--description` | `-d`      | `string`            | `none`   | Description used in packge.json and manifest.json files                               |
+| `--extras`      | `-e`      | `bool`              | `false`  | Include extras (@mincraft/vanilla-data, @minecraft/math, @paperweightt/bedrock-types) |
+| `--tsconfig`    | `-d`      | `bool`              | `true`   | Create a tsconfig                                                                     |
+| `--clear`       | `-c`      | `bool`              | `false`  | Clear target directory before adding files (used for testing)                         |
 
 
-## Package
+## Build
 
-| flag             | Shorthand | Type                 | Default          | Description                    |
-| ---------------- | --------- | -------------------- | ---------------- | ------------------------------ |
-| `--resource`     | `-r`      | `string[]`           | `./packs/rp`     | Path to resource               |
-| `--behavior`     | `-b`      | `string[]`           | `./packs/bp`     | Path to behavior pack          |
-| `--output`       | `-o`      | `string`             | `./dist/addon`   | Path to output                 |
-| `--node_modules` | `-n`      | `string[] or string` | `./node_modules` | Path to dependencies           |
-| `--zip`          | `-z`      | `bool`               | `false`          | Enable packaging as a .mcaddon |
+| Argument | Position | Type     | Required | Description      |
+| -------- | -------- | -------- | -------- | ---------------- |
+| `pack 1` | `1`      | `string` | Yes      | Path to bp or rp |
+| `pack 2` | `2`      | `string` | No       | Path to bp or rp |
+
+
+
+| flag             | Shorthand | Type                 | Default                                                                                         | Description                |
+| ---------------- | --------- | -------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
+| `--behavior`     | `-b`      | `string`             | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for behavior      |
+| `--resource`     | `-r`      | `string`             | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for resource      |
+| `--out`          | `-o`      | `string`             | `./dist/addon/`                                                                                 | Unified path               |
+| `--node_modules` | `-n`      | `string[] or string` | `./node_modules/`                                                                               | Path to dependencies       |
+| `--zip`          | `-z`      | `bool`               | `false`                                                                                         | Package as a .mcaddon      |
+| `--watch`        | `-w`      | `bool`               | `false`                                                                                         | Build as files are changed |
 
 
 ## Scan
