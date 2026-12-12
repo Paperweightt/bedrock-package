@@ -16,6 +16,12 @@ pub extern "kernel32" fn CreateFileW(
     hTemplateFile: ?windows.HWND,
 ) callconv(.winapi) windows.HANDLE;
 
+pub extern "kernel32" fn CreateHardLinkW(
+    lpFileName: [*:0]const u16,
+    lpExistingFileName: [*:0]const u16,
+    lpSecurityAttributes: ?*windows.SECURITY_ATTRIBUTES,
+) callconv(.winapi) windows.BOOL;
+
 pub extern "kernel32" fn DeviceIoControl(
     hDevice: windows.HANDLE,
     dwIoControlCode: windows.DWORD,
@@ -144,5 +150,24 @@ pub fn createJunction(
     if (ok == windows.BOOL.FALSE) {
         std.debug.print("DeviceIoControl failed: {}\n", .{windows.GetLastError()});
         return error.SetReparsePointFailed;
+    }
+}
+
+pub fn createHardLink(
+    allocator: std.mem.Allocator,
+    hardlink_path: []const u8,
+    target_path: []const u8,
+) !void {
+    const hardlink_w = try std.unicode.utf8ToUtf16LeAllocZ(allocator, hardlink_path);
+    defer allocator.free(hardlink_w);
+
+    const target_w = try std.unicode.utf8ToUtf16LeAllocZ(allocator, target_path);
+    defer allocator.free(target_w);
+
+    const ok = CreateHardLinkW(hardlink_w.ptr, target_w.ptr, null);
+
+    if (ok == windows.BOOL.FALSE) {
+        std.debug.print("DeviceIoControl failed: {}\n", .{windows.GetLastError()});
+        return error.SetHardLinkFailed;
     }
 }
