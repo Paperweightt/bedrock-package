@@ -1,6 +1,6 @@
 const std = @import("std");
 const zli = @import("zli");
-const scan = @import("../lib/scan.zig");
+// const scan = @import("../lib/scan.zig");
 
 pub fn register(init_options: zli.InitOptions) !*zli.Command {
     const cmd = try zli.Command.init(init_options, .{
@@ -27,6 +27,4 @@ fn show(ctx: zli.CommandContext) !void {
         .{ .iterate = true },
     );
     defer dir.close(ctx.io);
-
-    try scan.treeWalk(ctx.allocator, ctx.io, dir, .{});
 }
