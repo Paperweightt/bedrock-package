@@ -4,8 +4,10 @@ const zli = @import("zli");
 const init = @import("init.zig");
 const version = @import("version.zig");
 const scan = @import("scan.zig");
-const Pack = @import("../lib/objects/pack.zig").Pack;
-const Manifest = @import("../lib/objects/manifest.zig").Manifest;
+const Project = @import("../lib/objects/project.zig").Project;
+
+const DEFAULT_BEHAVIOR_OUT = "~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_behavior_packs/";
+const DEFAULT_RESOURCE_OUT = "~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/";
 
 pub fn register(init_options: zli.InitOptions) !*zli.Command {
     const cmd = try zli.Command.init(init_options, .{
@@ -14,15 +16,9 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
     }, build);
 
     try cmd.addPositionalArg(.{
-        .name = "behavior",
-        .description = "Path of behavior",
-        .required = true,
-    });
-
-    try cmd.addPositionalArg(.{
-        .name = "resource",
-        .description = "Path of resource",
-        .required = true,
+        .name = "path",
+        .description = "Path to project",
+        .required = false,
     });
 
     try cmd.addFlag(.{
@@ -30,7 +26,7 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
         .shortcut = "b",
         .description = "Path to behavior output",
         .type = .String,
-        .default_value = .{ .String = "~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_behavior_packs/" },
+        .default_value = .{ .String = DEFAULT_BEHAVIOR_OUT },
     });
 
     try cmd.addFlag(.{
@@ -38,15 +34,7 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
         .shortcut = "r",
         .description = "Path to resource output",
         .type = .String,
-        .default_value = .{ .String = "~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/" },
-    });
-
-    try cmd.addFlag(.{
-        .name = "node_modules",
-        .shortcut = "n",
-        .description = "Path to node_modules",
-        .type = .String,
-        .default_value = .{ .String = "./node_modules/" },
+        .default_value = .{ .String = DEFAULT_RESOURCE_OUT },
     });
 
     try cmd.addFlag(.{
@@ -57,36 +45,56 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
         .default_value = .{ .Bool = false },
     });
 
+    try cmd.addFlag(.{
+        .name = "name",
+        .shortcut = "n",
+        .description = "Include a name",
+        .type = .String,
+        .default_value = .{ .String = "auto" },
+    });
+
     return cmd;
 }
 
 fn build(ctx: zli.CommandContext) !void {
-    const behavior_dir = try std.Io.Dir.cwd().openDir(
-        ctx.io,
-        ctx.getArg("behavior") orelse "",
-        .{},
-    );
-    defer behavior_dir.close(ctx.io);
+    const path = ctx.getArg("path") orelse ".";
+    const name = try getName(ctx);
 
-    const resource_dir = try std.Io.Dir.cwd().openDir(
+    const dir = try std.Io.Dir.cwd().openDir(
         ctx.io,
-        ctx.getArg("resource") orelse "",
-        .{},
+        path,
+        .{ .iterate = true },
     );
-    defer resource_dir.close(ctx.io);
-
-    const behavior = try Pack.fromDir(ctx.allocator, ctx.io, behavior_dir);
-    const resource = try Pack.fromDir(ctx.allocator, ctx.io, resource_dir);
+    defer dir.close(ctx.io);
 
     const behavior_dist = try std.fs.path.join(
         ctx.allocator,
-        &.{ ctx.flag("behavior_out", []const u8), behavior.manifest.header.name },
+        &.{ ctx.flag("behavior_out", []const u8), name },
     );
     const resource_dist = try std.fs.path.join(
         ctx.allocator,
-        &.{ ctx.flag("resource_out", []const u8), behavior.manifest.header.name },
+        &.{ ctx.flag("resource_out", []const u8), name },
     );
 
-    try behavior.link_as_main(ctx.allocator, behavior_dist);
-    try resource.link_as_main(ctx.allocator, resource_dist);
+    std.debug.print("rp out |{s}\nbp out |{s}\n", .{ behavior_dist, resource_dist });
+
+    const project = try Project.init(ctx.allocator, ctx.io, dir);
+    try project.build_dev(ctx.allocator, behavior_dist, resource_dist);
+}
+
+fn getName(ctx: zli.CommandContext) ![]const u8 {
+    const name = ctx.flag("name", []const u8);
+
+    if (ctx.getArg("path")) |path| {
+        return try ctx.allocator.dupe(u8, std.fs.path.basename(path));
+    }
+
+    if (std.mem.eql(u8, name, "auto")) {
+        const cwd_path = try std.process.currentPathAlloc(ctx.io, ctx.allocator);
+        defer ctx.allocator.free(cwd_path);
+
+        return try ctx.allocator.dupe(u8, std.fs.path.basename(cwd_path));
+    }
+
+    return try ctx.allocator.dupe(u8, name);
 }
