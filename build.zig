@@ -23,27 +23,142 @@ pub fn build(b: *std.Build) void {
         "Optimization mode for npm-packaged binaries (default: ReleaseSafe)",
     ) orelse .safe;
 
-    const mod = b.addModule("bedrock_package", .{
+    const zli_dep = b.dependency("zli", .{ .target = target, .optimize = optimize });
+    const zli_mod = zli_dep.module("zli");
+    const zlob_mod = zlob(b, target, optimize);
+
+    const lib = b.addModule("bedrock_package", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
+        .imports = &.{
+            .{ .name = "zlob", .module = zli_mod },
+        },
     });
 
-    const exe = b.addExecutable(.{
+    const cli = b.addExecutable(.{
         .name = "bpkg",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/main.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "bedrock_package", .module = mod },
+                .{ .name = "bedrock_package", .module = lib },
+                .{ .name = "zli", .module = zli_mod },
+                .{ .name = "zlob", .module = zlob_mod },
             },
         }),
     });
 
-    const zli_dep = b.dependency("zli", .{ .target = target, .optimize = optimize });
-    const zli_mod = zli_dep.module("zli");
-    exe.root_module.addImport("zli", zli_mod);
+    //packages/*              -> @bedrock-package/cli (bin shim, optionalDependencies)
+    //packages/*-win32-x64    -> @bedrock-package/cli-win32-x64 (bpkg.exe)
+    //packages/*-win32-arm64  -> @bedrock-package/cli-win32-arm64 (bpkg.exe)
+    const npm_step = b.step("npm", "Copy the CLI binaries into the packages/ platform packages");
+    for (npm_targets) |t| {
+        const t_resolved = b.resolveTargetQuery(t.query);
+        const zli_npm_dep = b.dependency("zli", .{ .target = t_resolved, .optimize = npm_optimize });
+        const zli_npm_mod = zli_npm_dep.module("zli");
 
+        {
+            const npm_exe = b.addExecutable(.{
+                .name = "bpkg",
+                .root_module = b.createModule(.{
+                    .root_source_file = b.path("src/main.zig"),
+                    .target = t_resolved,
+                    .optimize = npm_optimize,
+                    .imports = &.{
+                        .{ .name = "bedrock_package", .module = lib },
+                        .{ .name = "zli", .module = zli_npm_mod },
+                        .{ .name = "zlob", .module = zlob_mod },
+                    },
+                }),
+            });
+
+            const npm_install = b.addInstallFileWithDir(
+                npm_exe.getEmittedBin(),
+                .{ .custom = b.fmt("../packages/cli-{s}", .{t.pkg}) },
+                "bpkg.exe",
+            );
+            npm_step.dependOn(&npm_install.step);
+        }
+        {
+            const npm_exe = b.addExecutable(.{
+                .name = "bpkg",
+                .root_module = b.createModule(.{
+                    .root_source_file = b.path("src/create.zig"),
+                    .target = t_resolved,
+                    .optimize = npm_optimize,
+                    .imports = &.{
+                        .{ .name = "bedrock_package", .module = lib },
+                        .{ .name = "zli", .module = zli_npm_mod },
+                    },
+                }),
+            });
+
+            const npm_install = b.addInstallFileWithDir(
+                npm_exe.getEmittedBin(),
+                .{ .custom = b.fmt("../packages/create-{s}", .{t.pkg}) },
+                "bpkg.exe",
+            );
+            npm_step.dependOn(&npm_install.step);
+        }
+    }
+
+    // This declares intent for the executable to be installed into the
+    // install prefix when running `zig build` (i.e. when executing the default
+    // step). By default the install prefix is `zig-out/` but can be overridden
+    // by passing `--prefix` or `-p`.
+    b.installArtifact(cli);
+
+    // This creates a top level step. Top level steps have a name and can be
+    // invoked by name when running `zig build` (e.g. `zig build run`).
+    // This will evaluate the `run` step rather than the default step.
+    // For a top level step to actually do something, it must depend on other
+    // steps (e.g. a Run step, as we will see in a moment).
+    const run_step = b.step("run", "Run the app");
+    const run_cmd = b.addRunArtifact(cli);
+    run_step.dependOn(&run_cmd.step);
+
+    // By making the run step depend on the default step, it will be run from the
+    // installation directory rather than directly from within the cache directory.
+    run_cmd.step.dependOn(b.getInstallStep());
+
+    // This allows the user to pass arguments to the application in the build
+    // command itself, like this: `zig build run -- arg1 arg2 etc`
+    run_cmd.addPassthruArgs();
+
+    // Creates an executable that will run `test` blocks from the provided module.
+    // Here `mod` needs to define a target, which is why earlier we made sure to
+    // set the releative field.
+    const mod_tests = b.addTest(.{ .root_module = lib });
+    const run_mod_tests = b.addRunArtifact(mod_tests);
+    const exe_tests = b.addTest(.{ .root_module = cli.root_module });
+    const run_exe_tests = b.addRunArtifact(exe_tests);
+
+    const test_step = b.step("test", "Run tests");
+    test_step.dependOn(&run_mod_tests.step);
+    test_step.dependOn(&run_exe_tests.step);
+
+    run_mod_tests.has_side_effects = true;
+
+    const create_template_exe = b.addExecutable(.{
+        .name = "create",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/create.zig"),
+            .target = target,
+            .imports = &.{
+                .{ .name = "zli", .module = zli_mod },
+            },
+        }),
+    });
+    const create_template_run = b.addRunArtifact(create_template_exe);
+
+    b.step("run-create", "Run alternate binary").dependOn(&create_template_run.step);
+
+    create_template_run.step.dependOn(b.getInstallStep());
+    create_template_run.addPassthruArgs();
+}
+
+fn zlob(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.Optimize) *std.Build.Module {
     const zlob_dep = b.dependency("zlob", .{ .target = target, .optimize = optimize });
 
     // Apply our local zlob patches at build time (survives dep cache re-fetch).
@@ -123,104 +238,5 @@ pub fn build(b: *std.Build) void {
         },
     });
 
-    mod.addImport("zlob", zlob_mod);
-    exe.root_module.addImport("zlob", zlob_mod);
-
-    //packages/*              -> @bedrock-package/cli (bin shim, optionalDependencies)
-    //packages/*-win32-x64    -> @bedrock-package/cli-win32-x64 (bpkg.exe)
-    //packages/*-win32-arm64  -> @bedrock-package/cli-win32-arm64 (bpkg.exe)
-    const npm_step = b.step("npm", "Copy the CLI binaries into the packages/ platform packages");
-    for (npm_targets) |t| {
-        {
-            const t_resolved = b.resolveTargetQuery(t.query);
-            const npm_exe = b.addExecutable(.{
-                .name = "bpkg",
-                .root_module = b.createModule(.{
-                    .root_source_file = b.path("src/main.zig"),
-                    .target = t_resolved,
-                    .optimize = npm_optimize,
-                    .imports = &.{
-                        .{ .name = "bedrock_package", .module = mod },
-                    },
-                }),
-            });
-            const zli_npm_dep = b.dependency("zli", .{ .target = t_resolved, .optimize = npm_optimize });
-            npm_exe.root_module.addImport("zli", zli_npm_dep.module("zli"));
-            const npm_install = b.addInstallFileWithDir(
-                npm_exe.getEmittedBin(),
-                .{ .custom = b.fmt("../packages/cli-{s}", .{t.pkg}) },
-                "bpkg.exe",
-            );
-            npm_step.dependOn(&npm_install.step);
-        }
-        {
-            const t_resolved = b.resolveTargetQuery(t.query);
-            const npm_exe = b.addExecutable(.{
-                .name = "bpkg",
-                .root_module = b.createModule(.{
-                    .root_source_file = b.path("src/create.zig"),
-                    .target = t_resolved,
-                    .optimize = npm_optimize,
-                    .imports = &.{
-                        .{ .name = "bedrock_package", .module = mod },
-                    },
-                }),
-            });
-            const zli_npm_dep = b.dependency("zli", .{ .target = t_resolved, .optimize = npm_optimize });
-            npm_exe.root_module.addImport("zli", zli_npm_dep.module("zli"));
-            const npm_install = b.addInstallFileWithDir(
-                npm_exe.getEmittedBin(),
-                .{ .custom = b.fmt("../packages/create-{s}", .{t.pkg}) },
-                "bpkg.exe",
-            );
-            npm_step.dependOn(&npm_install.step);
-        }
-    }
-
-    // This declares intent for the executable to be installed into the
-    // install prefix when running `zig build` (i.e. when executing the default
-    // step). By default the install prefix is `zig-out/` but can be overridden
-    // by passing `--prefix` or `-p`.
-    b.installArtifact(exe);
-
-    // This creates a top level step. Top level steps have a name and can be
-    // invoked by name when running `zig build` (e.g. `zig build run`).
-    // This will evaluate the `run` step rather than the default step.
-    // For a top level step to actually do something, it must depend on other
-    // steps (e.g. a Run step, as we will see in a moment).
-    const run_step = b.step("run", "Run the app");
-    const run_cmd = b.addRunArtifact(exe);
-    run_step.dependOn(&run_cmd.step);
-
-    // By making the run step depend on the default step, it will be run from the
-    // installation directory rather than directly from within the cache directory.
-    run_cmd.step.dependOn(b.getInstallStep());
-
-    // This allows the user to pass arguments to the application in the build
-    // command itself, like this: `zig build run -- arg1 arg2 etc`
-    run_cmd.addPassthruArgs();
-
-    // Creates an executable that will run `test` blocks from the provided module.
-    // Here `mod` needs to define a target, which is why earlier we made sure to
-    // set the releative field.
-    const mod_tests = b.addTest(.{ .root_module = mod });
-    const run_mod_tests = b.addRunArtifact(mod_tests);
-    const exe_tests = b.addTest(.{ .root_module = exe.root_module });
-    const run_exe_tests = b.addRunArtifact(exe_tests);
-
-    const test_step = b.step("test", "Run tests");
-    test_step.dependOn(&run_mod_tests.step);
-    test_step.dependOn(&run_exe_tests.step);
-
-    run_mod_tests.has_side_effects = true;
-
-    const alt_mod = b.createModule(.{ .root_source_file = b.path("src/create.zig"), .target = target });
-    const alt_exe = b.addExecutable(.{ .name = "create", .root_module = alt_mod });
-    const alt_run = b.addRunArtifact(alt_exe);
-
-    alt_exe.root_module.addImport("zli", zli_mod);
-    b.step("run-create", "Run alternate binary").dependOn(&alt_run.step);
-
-    alt_run.step.dependOn(b.getInstallStep());
-    alt_run.addPassthruArgs();
+    return zlob_mod;
 }
