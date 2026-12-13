@@ -6,6 +6,16 @@ const link = @import("../link.zig");
 
 const copy: []const []const u8 = .{ "textures", "loot_tables" };
 
+const BP_COPY_EDIT_GLOB = [_][]const u8{
+    "entities/!(player.json)",
+    "{animations,animation_controllers,blocks,dialogue,items,loot_tables,recipes,trading}/*",
+};
+
+const RP_COPY_EDIT_GLOBS = [_][]const u8{
+    "{animations,animation_controllers,render_controllers,attachables,block_culling,entity,fog,particles}/*",
+    "models/{entity,blocks}/*",
+};
+
 const BP_LINK_GLOB = [_][]const u8{
     "manifest.json",
     "entities/!(player.json)",
@@ -14,56 +24,47 @@ const BP_LINK_GLOB = [_][]const u8{
 };
 
 const RP_LINK_GLOBS = [_][]const u8{
-    "manifest.json", //potentially merged
+    "manifest.json",
     "{animations,animation_controllers,render_controllers,attachables,block_culling,entity,fog,particles}/*",
     "models/{entity,blocks}/*",
 };
 
 pub const Pack = struct {
-    arena: std.heap.ArenaAllocator,
     io: std.Io,
-
     manifest: Manifest,
     dir: std.Io.Dir,
 
     pub fn init(
-        child_allocator: std.mem.Allocator,
         io: std.Io,
         manifest: Manifest,
         dir: std.Io.Dir,
     ) Pack {
         var self = Pack{
-            .arena = std.heap.ArenaAllocator.init(child_allocator),
             .io = io,
             .manifest = manifest,
             .dir = dir,
         };
 
-        errdefer self.arena.deinit();
+        errdefer self.deinit();
 
         return self;
     }
 
     pub fn fromDir(
-        child_allocator: std.mem.Allocator,
+        allocator: std.mem.Allocator,
         io: std.Io,
         dir: std.Io.Dir,
     ) !Pack {
-        const maybe_file = try dir.openFile(io, "manifest.json", .{});
+        const maybe_file = dir.openFile(io, "manifest.json", .{}) catch return error.NoManifest;
         defer maybe_file.close(io);
 
-        const manifest = try Manifest.fromFile(child_allocator, io, maybe_file);
+        const manifest = Manifest.fromFile(allocator, io, maybe_file) catch return error.ManifestNonValid;
 
-        var self = Pack{
-            .arena = std.heap.ArenaAllocator.init(child_allocator),
+        return Pack{
             .io = io,
             .manifest = manifest.value,
             .dir = dir,
         };
-
-        errdefer self.arena.deinit();
-
-        return self;
     }
 
     pub fn copy_as_lib(
@@ -73,8 +74,50 @@ pub const Pack = struct {
         namespace: []const u8,
     ) !void {
         _ = namespace;
-        for (copy) |path| {
-            self.copy_folder(allocator, path, dest_path);
+        // for (copy) |path| {
+        //     self.copy_folder(allocator, path, dest_path);
+        // }
+        switch (self.packType()) {
+            .resource => try self.copy_edit_globs(allocator, &RP_LINK_GLOBS, dest_path),
+            .behavior => try self.copy_edit_globs(allocator, &BP_LINK_GLOB, dest_path),
+            .other => {},
+        }
+    }
+
+    pub fn copy_edit_globs(
+        self: Pack,
+        allocator: std.mem.Allocator,
+        globs: []const []const u8,
+        dest_path: []const u8,
+    ) !void {
+        const base_path = try self.dir.realPathFileAlloc(self.io, ".", allocator);
+        defer allocator.free(base_path);
+
+        std.debug.print("{s}\n", .{base_path});
+
+        for (globs) |glob| {
+            var maybe_result = try zlob.matchAt(
+                allocator,
+                self.io,
+                base_path,
+                glob,
+                .{ .brace = true, .extglob = true, .mark = true },
+            );
+
+            if (maybe_result) |*result| {
+                defer result.deinit();
+                var it = result.iterator();
+                while (it.next()) |path| {
+                    const full_dest_path = try std.fs.path.join(allocator, &.{ dest_path, path });
+                    defer allocator.free(full_dest_path);
+
+                    if (std.mem.endsWith(u8, path, "/")) {
+                        std.debug.print("copy edit  {s} \n", .{path});
+                    } else {
+                        std.debug.print("copy edit  {s} \n", .{path});
+                    }
+                }
+            }
         }
     }
 
@@ -142,7 +185,6 @@ pub const Pack = struct {
         const full_dest_path = try std.fs.path.join(allocator, .{ dest_path, folder });
         var src_dir = self.dir.openDir(self.io, folder) catch return;
         var dest_dir = try std.Io.Dir.cwd().openDir(full_dest_path, .{ .iterate = true });
-
         defer dest_dir.close();
 
         var walker = try self.dir.walk(allocator);
@@ -169,6 +211,6 @@ pub const Pack = struct {
     }
 
     pub fn deinit(self: *Pack) void {
-        self.arena.deinit();
+        self.dir.close(self.io);
     }
 };
