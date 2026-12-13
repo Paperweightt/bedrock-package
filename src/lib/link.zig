@@ -1,12 +1,12 @@
 const std = @import("std");
 const windows = std.os.windows;
 
-pub extern "kernel32" fn CreateDirectoryW(
+extern "kernel32" fn CreateDirectoryW(
     lpPathName: [*:0]const u16,
     lpSecurityAttributes: ?*windows.SECURITY_ATTRIBUTES,
 ) callconv(.winapi) windows.BOOL;
 
-pub extern "kernel32" fn CreateFileW(
+extern "kernel32" fn CreateFileW(
     lpFileName: [*:0]const u16,
     dwDesiredAccess: windows.DWORD,
     dwShareMode: windows.DWORD,
@@ -16,13 +16,13 @@ pub extern "kernel32" fn CreateFileW(
     hTemplateFile: ?windows.HWND,
 ) callconv(.winapi) windows.HANDLE;
 
-pub extern "kernel32" fn CreateHardLinkW(
+extern "kernel32" fn CreateHardLinkW(
     lpFileName: [*:0]const u16,
     lpExistingFileName: [*:0]const u16,
     lpSecurityAttributes: ?*windows.SECURITY_ATTRIBUTES,
 ) callconv(.winapi) windows.BOOL;
 
-pub extern "kernel32" fn DeviceIoControl(
+extern "kernel32" fn DeviceIoControl(
     hDevice: windows.HANDLE,
     dwIoControlCode: windows.DWORD,
     lpInBuffer: ?*const anyopaque,
