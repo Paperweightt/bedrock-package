@@ -1,5 +1,6 @@
 const std = @import("std");
 const zli = @import("zli");
+const builtin = @import("builtin");
 
 const init = @import("init.zig");
 const version = @import("version.zig");
@@ -67,19 +68,22 @@ fn build(ctx: zli.CommandContext) !void {
     );
     defer dir.close(ctx.io);
 
-    const behavior_dist = try std.fs.path.join(
+    var behavior_dist = try std.fs.path.join(
         ctx.allocator,
         &.{ ctx.flag("behavior_out", []const u8), name },
     );
-    const resource_dist = try std.fs.path.join(
+    var resource_dist = try std.fs.path.join(
         ctx.allocator,
         &.{ ctx.flag("resource_out", []const u8), name },
     );
 
-    std.debug.print("rp out |{s}\nbp out |{s}\n", .{ behavior_dist, resource_dist });
+    try normalizePath(&behavior_dist, ctx.environ_map, ctx.allocator);
+    try normalizePath(&resource_dist, ctx.environ_map, ctx.allocator);
+
+    std.debug.print("rp out    | {s}\nbp out    | {s}\n", .{ behavior_dist, resource_dist });
 
     const project = try Project.init(ctx.allocator, ctx.io, dir);
-    try project.build_dev(ctx.allocator, behavior_dist, resource_dist);
+    try project.build_dev(ctx.allocator, behavior_dist, resource_dist, "duck");
 }
 
 fn getName(ctx: zli.CommandContext) ![]const u8 {
@@ -97,4 +101,20 @@ fn getName(ctx: zli.CommandContext) ![]const u8 {
     }
 
     return try ctx.allocator.dupe(u8, name);
+}
+
+fn normalizePath(
+    path: *[]u8,
+    environ_map: ?*const std.process.Environ.Map,
+    allocator: std.mem.Allocator,
+) !void {
+    if (std.mem.startsWith(u8, path.*, "~")) {
+        const map = environ_map orelse return error.EnvironmentMapNotFound;
+        const home_env = if (builtin.os.tag == .windows) "USERPROFILE" else "HOME";
+        const home_dir = map.get(home_env) orelse return error.EnvironmentVariableNotFound;
+
+        const target_path = try std.fs.path.join(allocator, &.{ home_dir, path.*[2..] });
+
+        path.* = target_path;
+    }
 }
