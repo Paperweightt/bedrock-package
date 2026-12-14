@@ -5,12 +5,17 @@ const Package = @import("../json/package.zig").Package;
 const merges: []const []const u8 = .{};
 const copies: []const []const u8 = .{};
 
+const Dependency = struct {
+    pack: Pack,
+    package_name: []const u8,
+};
+
 pub const Project = struct {
     allocator: std.mem.Allocator,
     io: std.Io,
 
     main: struct { resource: Pack, behavior: Pack },
-    dependencies: std.ArrayList(Pack) = .empty,
+    dependencies: std.ArrayList(Dependency) = .empty,
     dir: std.Io.Dir,
 
     pub fn init(
@@ -26,7 +31,7 @@ pub const Project = struct {
 
         if (package.value.files) |paths| {
             for (paths) |path| {
-                std.debug.print("main   | {s} \n", .{path});
+                std.debug.print("main      | {s} \n", .{path});
 
                 const pack_dir = try dir.openDir(io, path, .{});
                 const pack = try Pack.fromDir(allocator, io, pack_dir);
@@ -59,43 +64,31 @@ pub const Project = struct {
         package: Package,
     ) !void {
         for (package.dependencies.map.keys()) |path| {
-            const package_path = try std.fs.path.join(self.allocator, &.{
-                "node_modules",
-                path,
-                "package.json",
-            });
+            const package_path = try std.fs.path.join(self.allocator, &.{ "node_modules", path });
             defer self.allocator.free(package_path);
 
-            const child_package_file = try self.dir.openFile(self.io, package_path, .{});
-            defer child_package_file.close(self.io);
+            const package_dir = try self.dir.openDir(self.io, package_path, .{});
+            defer package_dir.close(self.io);
 
-            const child_package = Package.fromFile(
-                self.allocator,
-                self.io,
-                child_package_file,
-            ) catch continue;
+            const child_package = Package.fromDir(self.allocator, self.io, package_dir) catch continue;
 
             if (child_package.value.files) |paths| {
-                var has_pack = false;
-
                 for (paths) |entry| {
-                    const pack_dir = self.dir.openDir(self.io, entry, .{}) catch continue;
+                    const pack_dir = package_dir.openDir(self.io, entry, .{}) catch continue;
                     const pack = Pack.fromDir(self.allocator, self.io, pack_dir) catch continue;
 
-                    has_pack = true;
-
-                    try self.addDepencency(pack);
-                }
-
-                if (has_pack) {
-                    std.debug.print("package|{s}\n", .{path});
+                    try self.addDepencency(pack, try self.allocator.dupe(u8, path));
                 }
             }
         }
     }
 
-    fn addDepencency(self: *Project, pack: Pack) !void {
-        try self.dependencies.append(self.allocator, pack);
+    fn addDepencency(self: *Project, pack: Pack, package_name: []const u8) !void {
+        std.debug.print("package   | {s} | {s}\n", .{ package_name, pack.manifest.header.name });
+        try self.dependencies.append(self.allocator, Dependency{
+            .pack = pack,
+            .package_name = package_name,
+        });
     }
 
     pub fn build_dev(
@@ -103,8 +96,31 @@ pub const Project = struct {
         allocator: std.mem.Allocator,
         rp_folder: []const u8,
         bp_folder: []const u8,
+        namespace: []const u8,
     ) !void {
         try self.link_main_packs(allocator, rp_folder, bp_folder);
+        try self.copy_dependencies(allocator, rp_folder, bp_folder, namespace);
+    }
+
+    fn copy_dependencies(
+        self: Project,
+        allocator: std.mem.Allocator,
+        rp_folder: []const u8,
+        bp_folder: []const u8,
+        namespace: []const u8,
+    ) !void {
+        for (self.dependencies.items) |entry| {
+            const pack = entry.pack;
+            const package_name = entry.package_name;
+
+            const folder = switch (pack.packType()) {
+                .resource => rp_folder,
+                .behavior => bp_folder,
+                .other => continue,
+            };
+
+            try pack.copy_as_lib(allocator, folder, package_name, namespace);
+        }
     }
 
     fn link_main_packs(
@@ -114,7 +130,7 @@ pub const Project = struct {
         bp_folder: []const u8,
     ) !void {
         try self.main.behavior.link_as_main(allocator, bp_folder);
-        try self.main.behavior.link_as_main(allocator, rp_folder);
+        try self.main.resource.link_as_main(allocator, rp_folder);
     }
 
     fn clear_target(self: Project, rp_folder: []const u8, bp_folder: []const u8) !void {
@@ -132,32 +148,7 @@ pub const Project = struct {
         }
     }
 
-    // pub fn build_lib(folder: []const u8) !void {}
-
-    // fn copy(rp_folder: []const u8, bp_folder: []const u8) !void {}
-
-    // fn merge(rp_folder: []const u8, bp_folder: []const u8) !void {}
-
     pub fn deinit(self: *Project) void {
         self.allocator.deinit();
     }
 };
-
-test {
-    var debug_allocator = std.heap.DebugAllocator(.{}).init;
-    defer if (debug_allocator.deinit() == .leak) {
-        std.debug.print("Memory leak detected!\n", .{});
-    };
-
-    const io = std.testing.io;
-    const packs: std.ArrayList(Pack) = .empty;
-
-    try packs.append(
-        debug_allocator,
-    );
-    const project = Project.init(debug_allocator, io, packs);
-
-    defer project.deinit();
-
-    project.build();
-}
