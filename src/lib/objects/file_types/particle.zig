@@ -12,7 +12,7 @@ pub const Json = WithExtra(struct {
         description: WithExtra(struct {
             identifier: []const u8,
         }),
-        events: std.json.ArrayHashMap(EffectType),
+        events: ?std.json.ArrayHashMap(EffectType) = null,
     }),
 });
 
@@ -30,16 +30,19 @@ pub const Particle = struct {
     }
 
     pub fn getIdentifierPtrs(self: *Particle, allocator: std.mem.Allocator) ![]*[]const u8 {
-        var it = self.json.value.known.particle_effect.known.events.map.iterator();
         var ptrs: std.ArrayList(*[]const u8) = .empty;
 
         try ptrs.append(allocator, &self.json.value.known.particle_effect.known.description.known.identifier);
 
-        while (it.next()) |entry| {
-            switch (entry.value_ptr.*) {
-                .sound_effect => |*effect| try ptrs.append(allocator, &effect.known.event_name),
-                .particle_effect => |*effect| try ptrs.append(allocator, &effect.known.effect),
-                .expression => {},
+        if (self.json.value.known.particle_effect.known.events) |events| {
+            var it = events.map.iterator();
+
+            while (it.next()) |entry| {
+                switch (entry.value_ptr.*) {
+                    .sound_effect => |*effect| try ptrs.append(allocator, &effect.known.event_name),
+                    .particle_effect => |*effect| try ptrs.append(allocator, &effect.known.effect),
+                    .expression => {},
+                }
             }
         }
 

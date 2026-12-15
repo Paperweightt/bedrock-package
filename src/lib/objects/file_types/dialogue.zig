@@ -9,20 +9,20 @@ pub const Json = WithExtra(struct {
     },
 });
 
-pub const Fog = struct {
+pub const Dialogue = struct {
     json: std.json.Parsed(Json),
 
-    pub fn fromSlice(allocator: std.mem.Allocator, slice: []const u8) !Fog {
+    pub fn fromSlice(allocator: std.mem.Allocator, slice: []const u8) !Dialogue {
         const parsed = try std.json.parseFromSlice(Json, allocator, slice, .{
             .ignore_unknown_fields = true,
             .allocate = .alloc_always,
         });
         errdefer parsed.deinit();
 
-        return Fog{ .json = parsed };
+        return Dialogue{ .json = parsed };
     }
 
-    pub fn getIdentifierPtrs(self: *Fog, allocator: std.mem.Allocator) ![]*[]const u8 {
+    pub fn getIdentifierPtrs(self: *Dialogue, allocator: std.mem.Allocator) ![]*[]const u8 {
         var ptrs: std.ArrayList(*[]const u8) = .empty;
 
         for (self.json.value.known.@"minecraft:npc_dialogue".scenes) |*entry| {
@@ -58,7 +58,7 @@ test {
         \\}
     ;
 
-    var file = try Fog.fromSlice(allocator, slice);
+    var file = try Dialogue.fromSlice(allocator, slice);
     defer file.json.deinit();
 
     const identifiers = try file.getIdentifierPtrs(allocator);

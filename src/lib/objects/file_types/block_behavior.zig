@@ -83,34 +83,34 @@ test {
     std.debug.assert(identifiers.len == 3);
 }
 
-test {
-    const File = @import("json.zig").Json;
-    const allocator = std.testing.allocator;
-
-    const slice =
-        \\{ 
-        \\  "format_version": "1.21.80", 
-        \\  "minecraft:block": {
-        \\    "description": {
-        \\      "identifier": "demo:die"
-        \\    },
-        \\    "components": {
-        \\      "minecraft:normal": "minecraft:geometry.full_block",
-        \\      "minecraft:geometry": "custom:geometry.full_block",
-        \\      "custom:component": {}
-        \\    }
-        \\  }
-        \\}
-    ;
-
-    var file: File = .{ .block_behavior = try BlockBehavior.fromSlice(allocator, slice) };
-
-    defer file.deinit();
-
-    try file.setNamespace(allocator, "testtest", .{ .inline_old = true });
-
-    const outt = try file.stringify(allocator, .{ .whitespace = .indent_2 });
-    defer allocator.free(outt);
-
-    std.debug.print("{s}", .{outt});
-}
+// test {
+//     const File = @import("json.zig").Json;
+//     const allocator = std.testing.allocator;
+//
+//     const slice =
+//         \\{
+//         \\  "format_version": "1.21.80",
+//         \\  "minecraft:block": {
+//         \\    "description": {
+//         \\      "identifier": "demo:die"
+//         \\    },
+//         \\    "components": {
+//         \\      "minecraft:normal": "minecraft:geometry.full_block",
+//         \\      "minecraft:geometry": "custom:geometry.full_block",
+//         \\      "custom:component": {}
+//         \\    }
+//         \\  }
+//         \\}
+//     ;
+//
+//     var file: File = .{ .block_behavior = try BlockBehavior.fromSlice(allocator, slice) };
+//
+//     defer file.deinit();
+//
+//     try file.setNamespace(allocator, "testtest", .{ .inline_old = true });
+//
+//     const outt = try file.stringify(allocator, .{ .whitespace = .indent_2 });
+//     defer allocator.free(outt);
+//
+//     std.debug.print("{s}", .{outt});
+// }

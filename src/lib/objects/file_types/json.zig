@@ -9,6 +9,14 @@ pub const Json = union(enum) {
     entity_behavior: @import("entity_behavior.zig").EntityBehavior,
     entity_resource: @import("entity_resource.zig").EntityResource,
     block_behavior: @import("block_behavior.zig").BlockBehavior,
+    blck_culling: @import("block_culling.zig").BlockCulling,
+    dialogue: @import("dialogue.zig").Dialogue,
+    fog: @import("fog.zig").Fog,
+    model: @import("model.zig").Model,
+    particle: @import("particle.zig").Particle,
+    render_controller: @import("render_controller.zig").RenderController,
+
+    pub const FileTypes = std.meta.Tag(Json);
 
     pub fn getIdentifierPtrs(self: *Json, allocator: std.mem.Allocator) ![]*[]const u8 {
         return switch (self.*) {
@@ -30,6 +38,28 @@ pub const Json = union(enum) {
         for (ptrs) |ptr| {
             ptr.* = editNamespace(arena, ptr.*, namespace, options) catch continue;
         }
+    }
+
+    pub fn fromSlice(allocator: std.mem.Allocator, file_type: Json.FileTypes, slice: []const u8) !Json {
+        return switch (file_type) {
+            inline else => |tag| {
+                const field_name = @tagName(tag);
+                const FieldType = @FieldType(Json, field_name);
+                return @unionInit(Json, field_name, try FieldType.fromSlice(allocator, slice));
+            },
+        };
+    }
+
+    pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, file_type: Json.FileTypes, file: std.Io.File) !Json {
+        const len = try file.length(io);
+        const size = std.math.cast(usize, len) orelse return error.FileTooBig;
+
+        const contents = try allocator.alloc(u8, size);
+        defer allocator.free(contents);
+
+        _ = try file.readPositionalAll(io, contents, 0);
+
+        return fromSlice(allocator, file_type, contents);
     }
 
     pub fn stringify(self: Json, allocator: std.mem.Allocator, options: std.json.Stringify.Options) ![]const u8 {
