@@ -9,7 +9,7 @@ pub const Json = union(enum) {
     entity_behavior: @import("entity_behavior.zig").EntityBehavior,
     entity_resource: @import("entity_resource.zig").EntityResource,
     block_behavior: @import("block_behavior.zig").BlockBehavior,
-    blck_culling: @import("block_culling.zig").BlockCulling,
+    block_culling: @import("block_culling.zig").BlockCulling,
     dialogue: @import("dialogue.zig").Dialogue,
     fog: @import("fog.zig").Fog,
     model: @import("model.zig").Model,
