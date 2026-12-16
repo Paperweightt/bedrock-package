@@ -2,10 +2,7 @@ const std = @import("std");
 const Pack = @import("pack.zig").Pack;
 const Package = @import("../json/package.zig").Package;
 
-const merges: []const []const u8 = .{};
-const copies: []const []const u8 = .{};
-
-const Dependency = struct {
+pub const Dependency = struct {
     pack: Pack,
     package_name: []const u8,
 };
@@ -89,63 +86,6 @@ pub const Project = struct {
             .pack = pack,
             .package_name = package_name,
         });
-    }
-
-    pub fn build_dev(
-        self: Project,
-        allocator: std.mem.Allocator,
-        rp_folder: []const u8,
-        bp_folder: []const u8,
-        namespace: []const u8,
-    ) !void {
-        try self.link_main_packs(allocator, rp_folder, bp_folder);
-        try self.copy_dependencies(allocator, rp_folder, bp_folder, namespace);
-    }
-
-    fn copy_dependencies(
-        self: Project,
-        allocator: std.mem.Allocator,
-        rp_folder: []const u8,
-        bp_folder: []const u8,
-        namespace: []const u8,
-    ) !void {
-        for (self.dependencies.items) |entry| {
-            const pack = entry.pack;
-            const package_name = entry.package_name;
-
-            const folder = switch (pack.packType()) {
-                .resource => rp_folder,
-                .behavior => bp_folder,
-                .other => continue,
-            };
-
-            try pack.copy_as_lib(allocator, folder, package_name, namespace);
-        }
-    }
-
-    fn link_main_packs(
-        self: Project,
-        allocator: std.mem.Allocator,
-        rp_folder: []const u8,
-        bp_folder: []const u8,
-    ) !void {
-        try self.main.behavior.link_as_main(allocator, bp_folder);
-        try self.main.resource.link_as_main(allocator, rp_folder);
-    }
-
-    fn clear_target(self: Project, rp_folder: []const u8, bp_folder: []const u8) !void {
-        const rp_dir = try std.Io.Dir.cwd().openDir(self.io, rp_folder, .{ .iterate = true });
-        const bp_dir = try std.Io.Dir.cwd().openDir(self.io, bp_folder, .{ .iterate = true });
-
-        var rp_iter = rp_dir.iterate();
-        while (try rp_iter.next(self.io)) |entry| {
-            try rp_dir.deleteTree(self.io, entry.name);
-        }
-
-        var bp_iter = bp_dir.iterate();
-        while (try bp_iter.next(self.io)) |entry| {
-            try bp_dir.deleteTree(self.io, entry.name);
-        }
     }
 
     pub fn deinit(self: *Project) void {

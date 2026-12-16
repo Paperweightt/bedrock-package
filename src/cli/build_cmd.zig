@@ -6,9 +6,10 @@ const init = @import("init.zig");
 const version = @import("version.zig");
 const scan = @import("scan.zig");
 const Project = @import("../lib/objects/project.zig").Project;
+const Bundle = @import("../lib/bundle.zig").Bundle;
 
-const DEFAULT_BEHAVIOR_OUT = "~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_behavior_packs/";
-const DEFAULT_RESOURCE_OUT = "~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/";
+const DEFAULT_BEHAVIOR_OUT = "~\\AppData\\Roaming\\Minecraft Bedrock\\Users\\Shared\\games\\com.mojang\\development_behavior_packs\\";
+const DEFAULT_RESOURCE_OUT = "~\\AppData\\Roaming\\Minecraft Bedrock\\Users\\Shared\\games\\com.mojang\\development_resource_packs\\";
 
 pub fn register(init_options: zli.InitOptions) !*zli.Command {
     const cmd = try zli.Command.init(init_options, .{
@@ -80,10 +81,14 @@ fn build(ctx: zli.CommandContext) !void {
     try normalizePath(&behavior_dist, ctx.environ_map, ctx.allocator);
     try normalizePath(&resource_dist, ctx.environ_map, ctx.allocator);
 
-    std.debug.print("rp out    | {s}\nbp out    | {s}\n", .{ behavior_dist, resource_dist });
-
     const project = try Project.init(ctx.allocator, ctx.io, dir);
-    try project.build_dev(ctx.allocator, behavior_dist, resource_dist, "duck");
+
+    const bundle = Bundle.init(ctx.allocator, ctx.io, project, .{
+        .bp_out = behavior_dist,
+        .rp_out = resource_dist,
+    });
+
+    try bundle.build();
 }
 
 fn getName(ctx: zli.CommandContext) ![]const u8 {
