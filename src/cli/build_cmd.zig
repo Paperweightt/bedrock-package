@@ -86,6 +86,7 @@ fn build(ctx: zli.CommandContext) !void {
     const bundle = Bundle.init(ctx.allocator, ctx.io, project, .{
         .bp_out = behavior_dist,
         .rp_out = resource_dist,
+        .namespace = "main",
     });
 
     try bundle.build();

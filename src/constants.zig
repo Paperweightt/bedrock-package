@@ -26,6 +26,7 @@ pub const RP_NAMESPACE_EDIT_GLOBS = [_]FileTypePath{
     .{ .file_type = .entity_resource, .glob = "entity/" },
     .{ .file_type = .fog, .glob = "fog/" },
     .{ .file_type = .model, .glob = "models/{entity,blocks}/" },
+    .{ .file_type = .particle, .glob = "particles/" },
 };
 
 // globs to junction or symlink from the main pack

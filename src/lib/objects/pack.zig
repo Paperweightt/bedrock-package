@@ -31,36 +31,6 @@ pub const Pack = struct {
         return Pack{ .io = io, .manifest = manifest.value, .dir = dir };
     }
 
-    pub fn copy_folder(
-        self: *Pack,
-        allocator: std.mem.Allocator,
-        folder: []const u8,
-        dest_path: []const u8,
-    ) !void {
-        const full_dest_path = try std.fs.path.join(allocator, .{ dest_path, folder });
-        var src_dir = self.dir.openDir(self.io, folder) catch return;
-        var dest_dir = try std.Io.Dir.cwd().openDir(full_dest_path, .{ .iterate = true });
-        defer dest_dir.close();
-
-        var walker = try self.dir.walk(allocator);
-        defer walker.deinit();
-
-        while (try walker.next()) |entry| {
-            switch (entry.kind) {
-                .directory => {
-                    try dest_dir.makePath(entry.path);
-                },
-                .file => {
-                    if (std.fs.path.dirname(entry.path)) |dir| {
-                        try dest_dir.makePath(dir);
-                    }
-                    try src_dir.copyFile(entry.path, dest_dir, entry.path, .{});
-                },
-                else => {},
-            }
-        }
-    }
-
     pub fn packType(self: *const Pack) PackType {
         return self.manifest.packType();
     }
