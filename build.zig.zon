@@ -16,6 +16,10 @@
             .url = "git+https://github.com/marler8997/zig-patch#07e0704e8337e0525cbb9c02cc6ff94682129a64",
             .hash = "patch-0.0.0-WCKjs9q1AADtBsFLsb_cWBxRMFbHol2iMsLyn0zizpJb",
         },
+        .nightwatch = .{
+            .url = "git+https://github.com/neurocyte/nightwatch#47210b71bac6bd29f95d0cde05ac9811265b9157",
+            .hash = "nightwatch-1.0.0-uXzeH5ATAwBbklxRnxiqOzLs6S6WL1Kh69N5bO9U0NcD",
+        },
     },
     .paths = .{
         "build.zig",

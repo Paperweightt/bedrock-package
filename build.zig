@@ -27,11 +27,15 @@ pub fn build(b: *std.Build) void {
     const zli_mod = zli_dep.module("zli");
     const zlob_mod = zlob(b, target, optimize);
 
+    const night_dep = b.dependency("nightwatch", .{ .target = target, .optimize = optimize });
+    const night_mod = night_dep.module("nightwatch");
+
     const lib = b.addModule("bedrock_package", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .imports = &.{
             .{ .name = "zlob", .module = zli_mod },
+            .{ .name = "night", .module = night_mod },
         },
     });
 
@@ -45,6 +49,7 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "bedrock_package", .module = lib },
                 .{ .name = "zli", .module = zli_mod },
                 .{ .name = "zlob", .module = zlob_mod },
+                .{ .name = "night", .module = night_mod },
             },
         }),
     });
@@ -69,6 +74,7 @@ pub fn build(b: *std.Build) void {
                         .{ .name = "bedrock_package", .module = lib },
                         .{ .name = "zli", .module = zli_npm_mod },
                         .{ .name = "zlob", .module = zlob_mod },
+                        .{ .name = "night", .module = night_mod },
                     },
                 }),
             });
@@ -90,6 +96,7 @@ pub fn build(b: *std.Build) void {
                     .imports = &.{
                         .{ .name = "bedrock_package", .module = lib },
                         .{ .name = "zli", .module = zli_npm_mod },
+                        .{ .name = "night", .module = night_mod },
                     },
                 }),
             });
