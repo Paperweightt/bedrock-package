@@ -1,11 +1,14 @@
 const std = @import("std");
 const zlob = @import("zlob");
 const link = @import("link.zig");
+const Night = @import("night");
 const Project = @import("./objects/project.zig").Project;
 const Dependency = @import("./objects/project.zig").Dependency;
 const Pack = @import("./objects/pack.zig").Pack;
 const Json = @import("./objects/file_types/json.zig").Json;
+const Packtype = @import("./objects/manifest.zig").PackType;
 const C = @import("../constants.zig");
+const wait = @import("./wait.zig").wait;
 
 pub const Bundle = struct {
     allocator: std.mem.Allocator,
@@ -19,6 +22,99 @@ pub const Bundle = struct {
         namespace: []const u8,
         dev: bool = false,
         dry: bool = false,
+    };
+
+    const Watch = struct {
+        const vtable: Night.Default.Handler.VTable = .{ .change = change, .rename = rename };
+
+        handler: Night.Default.Handler = .{ .vtable = &vtable },
+        allocator: std.mem.Allocator,
+        io: std.Io,
+
+        bp_in: []const u8,
+        bp_out: []const u8,
+        rp_in: []const u8,
+        rp_out: []const u8,
+
+        fn init(bundle: Bundle, bp_path: []const u8, rp_path: []const u8) !Watch {
+            return Watch{
+                .rp_out = bundle.config.rp_out,
+                .bp_out = bundle.config.bp_out,
+                .bp_in = bp_path,
+                .rp_in = rp_path,
+                .allocator = bundle.allocator,
+                .io = bundle.io,
+            };
+        }
+
+        fn change(vt: *Night.Default.Handler, path: []const u8, event: Night.EventType, kind: Night.ObjectType) error{HandlerFailed}!void {
+            const self: *Watch = @fieldParentPtr("handler", vt);
+
+            std.debug.print("{s}  {s}\n", .{ @tagName(event), path });
+            const rel_bp = isSubpath(self.allocator, self.bp_in, path) catch return error.HandlerFailed;
+
+            if (rel_bp) |rel| {
+                defer self.allocator.free(rel);
+                self.implChange(rel, path, .behavior, event, kind) catch return error.HandlerFailed;
+                return;
+            }
+
+            const rel_rp = isSubpath(self.allocator, self.rp_in, path) catch return error.HandlerFailed;
+
+            if (rel_rp) |rel| {
+                defer self.allocator.free(rel);
+                self.implChange(rel, path, .resource, event, kind) catch return error.HandlerFailed;
+            }
+        }
+
+        fn rename(_: *Night.Default.Handler, src: []const u8, dst: []const u8, _: Night.ObjectType) error{HandlerFailed}!void {
+            std.debug.print("rename  {s}  ->  {s}\n", .{ src, dst });
+        }
+
+        fn implChange(
+            self: *Watch,
+            rel_path: []const u8,
+            path: []const u8,
+            pack_type: Packtype,
+            event: Night.EventType,
+            kind: Night.ObjectType,
+        ) !void {
+            const out_path, const in_path, const globs = switch (pack_type) {
+                .behavior => .{ self.bp_in, self.bp_out, &C.BP_LINK_GLOBS },
+                .resource => .{ self.rp_out, self.rp_in, &C.RP_LINK_GLOBS },
+                else => return error.UnsupportedPackType,
+            };
+
+            const options = .{ .brace = true, .extglob = true, .mark = true };
+            var match = false;
+
+            for (globs) |glob| {
+                const result = try zlob.matchPathsAt(self.allocator, in_path, glob, &.{path}, options);
+                if (result.len() > 0) match = true;
+            }
+
+            if (!match) return;
+
+            const full_out = try std.fs.path.join(self.allocator, &.{ out_path, rel_path });
+            defer self.allocator.free(full_out);
+            const full_in = try std.fs.path.join(self.allocator, &.{ in_path, rel_path });
+            defer self.allocator.free(full_in);
+
+            if (event == .deleted) {
+                std.debug.print("delete    | {s}\n", .{full_out});
+                try std.Io.Dir.cwd().deleteTree(self.io, full_out);
+            }
+
+            if (event == .created) {
+                if (kind == .dir) {
+                    std.debug.print("junction  | {s}\n", .{full_out});
+                    try link.createJunction(self.allocator, self.io, full_out, full_in);
+                } else {
+                    std.debug.print("hardlink | {s}\n", .{full_out});
+                    try link.createHardLink(self.allocator, full_out, full_in);
+                }
+            }
+        }
     };
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, project: Project, config: Config) Bundle {
@@ -41,6 +137,28 @@ pub const Bundle = struct {
 
         try self.linkRoot();
         try self.copyDependencies();
+
+        if (self.config.dev) try self.syncFolders();
+    }
+
+    pub fn syncFolders(self: Bundle) !void {
+        const bp_path = try self.project.behavior.dir.realPathFileAlloc(self.io, ".", self.allocator);
+        defer self.allocator.free(bp_path);
+        const rp_path = try self.project.resource.dir.realPathFileAlloc(self.io, ".", self.allocator);
+        defer self.allocator.free(rp_path);
+
+        var h = try Watch.init(self, bp_path, rp_path);
+        var night = try Night.Default.init(self.io, self.allocator, &h.handler);
+
+        defer night.deinit();
+
+        std.debug.print("Watching: {s}\n", .{rp_path});
+        std.debug.print("Watching: {s}\n", .{bp_path});
+
+        try night.watch(bp_path);
+        try night.watch(rp_path);
+
+        try wait(self.io);
     }
 
     fn emptyFolder(self: Bundle, path: []const u8) !void {
@@ -56,8 +174,8 @@ pub const Bundle = struct {
     }
 
     fn linkRoot(self: Bundle) !void {
-        try self.linkPack(self.project.main.behavior);
-        try self.linkPack(self.project.main.resource);
+        try self.linkPack(self.project.behavior);
+        try self.linkPack(self.project.resource);
     }
 
     fn copyDependencies(self: Bundle) !void {
@@ -86,15 +204,18 @@ pub const Bundle = struct {
             while (it.next()) |path| {
                 const full_dest_path = try std.fs.path.join(self.allocator, &.{ dest_path, path });
                 defer self.allocator.free(full_dest_path);
-                const full_base_path = try std.fs.path.join(self.allocator, &.{ base_path, path });
-                defer self.allocator.free(full_base_path);
+                const full_src_path = try std.fs.path.join(self.allocator, &.{ base_path, path });
+                defer self.allocator.free(full_src_path);
 
                 if (std.mem.endsWith(u8, path, "/")) {
                     std.debug.print("junction  | {s} -> {s}\n", .{ path, full_dest_path });
-                    try link.createJunction(self.allocator, self.io, full_dest_path, full_base_path);
+
+                    link.createJunction(self.allocator, self.io, full_dest_path, full_src_path) catch {
+                        std.log.err("Failed to create junction at {s}", .{full_dest_path});
+                    };
                 } else {
                     std.debug.print("hardlink  | {s} -> {s}\n", .{ path, full_dest_path });
-                    try link.createHardLink(self.allocator, full_dest_path, full_base_path);
+                    try link.createHardLink(self.allocator, full_dest_path, full_src_path);
                 }
             }
         }
@@ -172,12 +293,22 @@ pub const Bundle = struct {
     }
 
     fn matchAt(self: Bundle, path: []const u8, glob: []const u8) !?zlob.ZlobResults {
-        return zlob.matchAt(
-            self.allocator,
-            self.io,
-            path,
-            glob,
-            .{ .brace = true, .extglob = true, .mark = true },
-        );
+        const options = .{ .brace = true, .extglob = true, .mark = true };
+        return zlob.matchAt(self.allocator, self.io, path, glob, options);
     }
 };
+
+pub fn isSubpath(allocator: std.mem.Allocator, parent: []const u8, target: []const u8) !?[]const u8 {
+    const rel = try std.fs.path.relative(allocator, parent, null, parent, target);
+
+    if (rel.len == 0) return rel;
+
+    if (std.fs.path.isAbsolute(rel)) return null;
+
+    var it = std.mem.tokenizeAny(u8, rel, "/\\");
+    if (it.next()) |first| {
+        if (std.mem.eql(u8, first, "..")) return null;
+    }
+
+    return rel;
+}
