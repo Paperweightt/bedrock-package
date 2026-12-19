@@ -47,28 +47,41 @@ pub const Bundle = struct {
             };
         }
 
-        fn change(vt: *Night.Default.Handler, path: []const u8, event: Night.EventType, kind: Night.ObjectType) error{HandlerFailed}!void {
-            const self: *Watch = @fieldParentPtr("handler", vt);
+        fn change(handler: *Night.Default.Handler, path: []const u8, event: Night.EventType, kind: Night.ObjectType) error{HandlerFailed}!void {
+            const self: *Watch = @fieldParentPtr("handler", handler);
 
-            std.debug.print("{s}  {s}\n", .{ @tagName(event), path });
-            const rel_bp = isSubpath(self.allocator, self.bp_in, path) catch return error.HandlerFailed;
+            const targets = .{
+                .{ .dir = self.bp_in, .pack_type = .behavior },
+                .{ .dir = self.rp_in, .pack_type = .resource },
+            };
 
-            if (rel_bp) |rel| {
-                defer self.allocator.free(rel);
-                self.implChange(rel, path, .behavior, event, kind) catch return error.HandlerFailed;
-                return;
-            }
-
-            const rel_rp = isSubpath(self.allocator, self.rp_in, path) catch return error.HandlerFailed;
-
-            if (rel_rp) |rel| {
-                defer self.allocator.free(rel);
-                self.implChange(rel, path, .resource, event, kind) catch return error.HandlerFailed;
+            inline for (targets) |target| {
+                if (isSubpath(self.allocator, target.dir, path) catch return error.HandlerFailed) |rel| {
+                    defer self.allocator.free(rel);
+                    self.implChange(rel, path, target.pack_type, event, kind) catch return error.HandlerFailed;
+                    return;
+                }
             }
         }
 
-        fn rename(_: *Night.Default.Handler, src: []const u8, dst: []const u8, _: Night.ObjectType) error{HandlerFailed}!void {
-            std.debug.print("rename  {s}  ->  {s}\n", .{ src, dst });
+        fn rename(handler: *Night.Default.Handler, src: []const u8, dst: []const u8, kind: Night.ObjectType) error{HandlerFailed}!void {
+            const self: *Watch = @fieldParentPtr("handler", handler);
+
+            const targets = .{
+                .{ .dir = self.bp_in, .pack_type = .behavior },
+                .{ .dir = self.rp_in, .pack_type = .resource },
+            };
+
+            inline for (targets) |target| {
+                if (isSubpath(self.allocator, target.dir, src) catch return error.HandlerFailed) |rel| {
+                    defer self.allocator.free(rel);
+                    self.implChange(rel, src, target.pack_type, .deleted, kind) catch return error.HandlerFailed;
+                }
+                if (isSubpath(self.allocator, target.dir, dst) catch return error.HandlerFailed) |rel| {
+                    defer self.allocator.free(rel);
+                    self.implChange(rel, dst, target.pack_type, .created, kind) catch return error.HandlerFailed;
+                }
+            }
         }
 
         fn implChange(
@@ -79,9 +92,9 @@ pub const Bundle = struct {
             event: Night.EventType,
             kind: Night.ObjectType,
         ) !void {
-            const out_path, const in_path, const globs = switch (pack_type) {
+            const in_path, const out_path, const globs = switch (pack_type) {
                 .behavior => .{ self.bp_in, self.bp_out, &C.BP_LINK_GLOBS },
-                .resource => .{ self.rp_out, self.rp_in, &C.RP_LINK_GLOBS },
+                .resource => .{ self.rp_in, self.rp_out, &C.RP_LINK_GLOBS },
                 else => return error.UnsupportedPackType,
             };
 
@@ -111,10 +124,10 @@ pub const Bundle = struct {
                 }
 
                 if (kind == .dir) {
-                    std.debug.print("junction  | {s}\n", .{full_out});
+                    std.debug.print("junction  | {s} -> {s}\n", .{ full_in, full_out });
                     try link.createJunction(self.allocator, self.io, full_out, full_in);
                 } else {
-                    std.debug.print("hardlink | {s}\n", .{full_out});
+                    std.debug.print("hardlink  | {s} -> {s}\n", .{ full_in, full_out });
                     try link.createHardLink(self.allocator, full_out, full_in);
                 }
             }
