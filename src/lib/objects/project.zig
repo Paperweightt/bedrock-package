@@ -11,7 +11,8 @@ pub const Project = struct {
     allocator: std.mem.Allocator,
     io: std.Io,
 
-    main: struct { resource: Pack, behavior: Pack },
+    resource: Pack,
+    behavior: Pack,
     dependencies: std.ArrayList(Dependency) = .empty,
     dir: std.Io.Dir,
 
@@ -45,10 +46,8 @@ pub const Project = struct {
             .allocator = allocator,
             .dir = dir,
             .io = io,
-            .main = .{
-                .resource = resource orelse return error.NoResource,
-                .behavior = behavior orelse return error.NoBehavior,
-            },
+            .resource = resource orelse return error.NoResource,
+            .behavior = behavior orelse return error.NoBehavior,
         };
 
         try self.addPackageDependencies(package.value);
