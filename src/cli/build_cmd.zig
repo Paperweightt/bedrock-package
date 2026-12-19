@@ -87,6 +87,7 @@ fn build(ctx: zli.CommandContext) !void {
         .bp_out = behavior_dist,
         .rp_out = resource_dist,
         .namespace = "main",
+        .dev = ctx.flag("watch", bool),
     });
 
     try bundle.build();
