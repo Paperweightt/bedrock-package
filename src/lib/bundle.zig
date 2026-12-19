@@ -162,9 +162,10 @@ pub const Bundle = struct {
     }
 
     fn emptyFolder(self: Bundle, path: []const u8) !void {
-        const folder = try self.project.dir.createDirPathOpen(self.io, path, .{
-            .open_options = .{ .iterate = true },
-        });
+        const folder = std.Io.Dir.cwd().openDir(self.io, path, .{ .iterate = true }) catch |err| switch (err) {
+            error.FileNotFound => return,
+            else => return err,
+        };
         defer folder.close(self.io);
 
         var iter = folder.iterate();
@@ -207,12 +208,14 @@ pub const Bundle = struct {
                 const full_src_path = try std.fs.path.join(self.allocator, &.{ base_path, path });
                 defer self.allocator.free(full_src_path);
 
+                if (std.fs.path.dirname(full_dest_path)) |parent_dir| {
+                    try pack.dir.createDirPath(self.io, parent_dir);
+                }
+
                 if (std.mem.endsWith(u8, path, "/")) {
                     std.debug.print("junction  | {s} -> {s}\n", .{ path, full_dest_path });
 
-                    link.createJunction(self.allocator, self.io, full_dest_path, full_src_path) catch {
-                        std.log.err("Failed to create junction at {s}", .{full_dest_path});
-                    };
+                    try link.createJunction(self.allocator, self.io, full_dest_path, full_src_path);
                 } else {
                     std.debug.print("hardlink  | {s} -> {s}\n", .{ path, full_dest_path });
                     try link.createHardLink(self.allocator, full_dest_path, full_src_path);
