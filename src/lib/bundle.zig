@@ -106,6 +106,10 @@ pub const Bundle = struct {
             }
 
             if (event == .created) {
+                if (std.fs.path.dirname(full_out)) |parent_dir| {
+                    try std.Io.Dir.cwd().createDirPath(self.io, parent_dir);
+                }
+
                 if (kind == .dir) {
                     std.debug.print("junction  | {s}\n", .{full_out});
                     try link.createJunction(self.allocator, self.io, full_out, full_in);
