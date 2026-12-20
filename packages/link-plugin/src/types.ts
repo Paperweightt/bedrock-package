@@ -2,22 +2,17 @@ export interface BedrockUnpluginOptions {
 	/**
 	 * Main pack namespace applied to output.
 	 */
-	namespace: string;
+	namespace?: string;
 
 	/**
-	 * Main pack namespace applied to output.
+	 * Enable script namespace editing.
 	 */
-	editNamespace: boolean;
+	editNamespace?: boolean;
 
 	/**
-	 * Main sourcefiles
+	 * Dependencies from node_modules/
 	 */
-	sourceFiles: string[];
-
-	/**
-	 * Main sourcefiles
-	 */
-	dependencies: string[];
+	dependencies?: string[];
 
 	/**
 	 * Project root that `sourceFiles`, `dependencies`, and `@minecraft/server`
@@ -33,7 +28,6 @@ export function resolveOptions(
 	return {
 		namespace: options?.namespace ?? "main",
 		editNamespace: options?.editNamespace ?? true,
-		sourceFiles: options?.sourceFiles ?? ["src/"],
 		dependencies: options?.dependencies ?? [],
 		root: options?.root ?? process.cwd(),
 	};

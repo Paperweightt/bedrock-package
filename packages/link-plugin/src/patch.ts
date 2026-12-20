@@ -9,6 +9,7 @@ import {
 	SyntaxKind,
 	type VariableDeclaration,
 } from "ts-morph";
+import { ArgPatch, argPatches, getterPatches } from "./patch_data";
 
 /** The module whose calls get their namespace arguments patched. */
 const MC_SERVER = "@minecraft/server";
@@ -22,8 +23,8 @@ export function correctNamespaceSource(namespace: string): string {
 		"export function correctNamespace(id) {",
 		'\tif (typeof id !== "string" || id.startsWith("minecraft:")) return id;',
 		'\tconst index = id.indexOf(":");',
-		'\tif (index === -1) throw new Error(`Invalid packId \'${id}\'`)',
-		"\treturn `${" + JSON.stringify(namespace) + "}:${id.slice(index + 1)}`;",
+		"\tif (index === -1) throw new Error(`Invalid packId '${id}'`)",
+		"\treturn `${" + JSON.stringify(namespace) + "}:${id.slice(0,index)}__${id.slice(index + 1)}`;",
 		"}",
 	].join("\n");
 }
@@ -41,7 +42,7 @@ export function symbolRegistrySource(): string {
 	const lines: string[] = [];
 	const seen = new Set<string>();
 	for (const patch of getterPatches) {
-		if (patch.static) continue;
+		if (patch.static === true) continue;
 		for (const member of patch.member) {
 			const key = `${patch.cls}.${member}`;
 			if (seen.has(key)) continue;
@@ -65,7 +66,7 @@ export function getterInstallerSource(): string {
 	const lines: string[] = [];
 	const seen = new Set<string>();
 	for (const patch of getterPatches) {
-		if (patch.static) continue;
+		if (patch.static === true) continue;
 		for (const member of patch.member) {
 			const key = `${patch.cls}.${member}`;
 			if (seen.has(key)) continue;
@@ -176,7 +177,7 @@ function collectWrap(
 function patchedMembersByClass(): Map<string, Set<string>> {
 	const map = new Map<string, Set<string>>();
 	for (const patch of getterPatches) {
-		if (patch.static) continue;
+		if (patch.static === true) continue;
 		const set = map.get(patch.cls) ?? new Set<string>();
 		for (const member of patch.member) set.add(member);
 		map.set(patch.cls, set);
@@ -245,7 +246,7 @@ function collectChainEdit(
 	let changed = false;
 	for (const hop of hops) {
 		const symbolName = reroutedSymbol(hop.receiver, hop.member, membersByClass);
-		if (symbolName) {
+		if (symbolName !== null) {
 			text += `[${symbolName}]`;
 			if (!used.includes(symbolName)) used.push(symbolName);
 			changed = true;
@@ -264,7 +265,7 @@ function reroutedSymbol(
 	membersByClass: Map<string, Set<string>>,
 ): string | null {
 	for (const cls of minecraftClassesOf(receiver)) {
-		if (membersByClass.get(cls)?.has(member)) return getterSymbolName(cls, member);
+		if (membersByClass.get(cls)?.has(member) === true) return getterSymbolName(cls, member);
 	}
 	return null;
 }
@@ -291,7 +292,7 @@ function collectDestructuringEdits(
 				: propNode.getText()
 			: element.getNameNode().getText();
 		for (const cls of classes) {
-			if (!membersByClass.get(cls)?.has(prop)) continue;
+			if (membersByClass.get(cls)?.has(prop) === false) continue;
 			const symbolName = getterSymbolName(cls, prop);
 			const local = element.getNameNode().getText();
 			const fallback = element.getInitializer();
@@ -341,73 +342,3 @@ function isFromMinecraftServer(symbol: Symbol | undefined): boolean {
 		declaration.getSourceFile().getFilePath().includes(MC_SERVER),
 	);
 }
-
-export interface GetterPatch {
-	/** Class declared by @minecraft/server that owns the member. */
-	cls: string;
-	/** Prototype member names whose getter returns a namespaced id. */
-	member: string[];
-	/** True when the member is a static method. */
-	static?: boolean;
-}
-
-export interface ArgPatch {
-	/** Class declared by @minecraft/server that owns the member. */
-	cls: string;
-	/** Member name on the class (prototype method, or static method). */
-	member: string;
-	/** Index of the id parameter (unused for getter patches). */
-	param: number;
-	/** True when the member is a static method. */
-	static?: boolean;
-	/** When set, the parameter is an object and the id lives at args[param][prop]. */
-	prop?: string[];
-}
-
-export const argPatches: ArgPatch[] = [
-	{ cls: "BiomeTypes", member: "get", param: 0, static: true },
-	{ cls: "Block", member: "setType", param: 0 },
-	{ cls: "BlockComponentRegistry", member: "registerCustomComponent", param: 0 },
-	{ cls: "BlockRecordPlayerComponent", member: "setRecord", param: 0 },
-	{ cls: "BlockPermutation", member: "resolve", param: 0, static: true },
-	{ cls: "BlockTypes", member: "get", param: 0, static: true },
-	{ cls: "CustomCommandRegistry", member: "registerCommand", param: 0, prop: ["name"] },
-	{ cls: "CustomCommandRegistry", member: "registerEnum", param: 0 },
-	{ cls: "Dimension", member: "calculateClosestBiomeFromSeed", param: 1 },
-	{ cls: "Dimension", member: "fillBlocks", param: 1 },
-	{ cls: "Dimension", member: "setBlockType", param: 1 },
-	{ cls: "Dimension", member: "spawnEntity", param: 0 },
-	{ cls: "DimensionTypes", member: "get", param: 0, static: true },
-	{ cls: "EffectTypes", member: "get", param: 0, static: true },
-	{ cls: "EnchantmentTypes", member: "get", param: 0, static: true },
-	{ cls: "Entity", member: "addEffect", param: 0 },
-	{ cls: "Entity", member: "getEffect", param: 0 },
-	{ cls: "Entity", member: "playAnimation", param: 0 },
-	{ cls: "Entity", member: "removeEffect", param: 0 },
-	{ cls: "Entity", member: "triggerEvent", param: 0 },
-	{ cls: "EntityTypes", member: "get", param: 0, static: true },
-	{ cls: "ItemComponentRegistry", member: "registerCustomComponent", param: 0 },
-	{ cls: "ItemEnchantableComponent", member: "getEnchantment", param: 0 },
-	{ cls: "ItemEnchantableComponent", member: "hasEnchantment", param: 0 },
-	{ cls: "ItemEnchantableComponent", member: "removeEnchantment", param: 0 },
-	{ cls: "ItemTypes", member: "get", param: 0, static: true },
-	{ cls: "ItemStack", member: "constructor", param: 0, static: true },
-	{ cls: "Player", member: "playSound", param: 0 },
-	{ cls: "Potions", member: "resolve", param: 0, static: true },
-	{ cls: "Potions", member: "resolve", param: 1, static: true },
-	{ cls: "StructureManager", member: "delete", param: 0 },
-	{ cls: "StructureManager", member: "place", param: 0 },
-];
-
-export const getterPatches: GetterPatch[] = [
-	{ cls: "BiomeType", member: ["id"] },
-	{ cls: "Block", member: ["type", "id"] },
-	{ cls: "Block", member: ["typeId"] },
-	{ cls: "BlockType", member: ["id"] },
-	{ cls: "EnchantmentType", member: ["id"] },
-	{ cls: "Entity", member: ["typeId"] },
-	{ cls: "EntityType", member: ["id"] },
-	{ cls: "ItemStack", member: ["typeId"] },
-	{ cls: "ItemType", member: ["id"] },
-	{ cls: "Permutation", member: ["type", "id"] },
-];

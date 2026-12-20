@@ -3,17 +3,14 @@ import path from "node:path";
 import { Project } from "ts-morph";
 import type { Thenable, UnpluginInstance, UnpluginOptions } from "unplugin";
 import { createUnplugin } from "unplugin";
-import { applyArgPatches, applyGetterPatches, RUNTIME_MODULE, runtimeSource } from "./patch";import type { BedrockUnpluginOptions } from "./types";
+import { applyArgPatches, applyGetterPatches, RUNTIME_MODULE, runtimeSource } from "./patch";
+import type { BedrockUnpluginOptions } from "./types";
 import { resolveOptions } from "./types";
 
 /**
- * Baseplate for the bedrock-package build pipeline.
- *
  * TODO:
  * - wrap namespace calls from `@minecraft/server` and `@minecraft/server-ui`
  *   with `correctNamespace`
- * TODO:
- * - use globs providided from resolved.sourceFiles
  */
 
 const ALLOWED_EXTENSIONS = /\.(ts|js|d\.ts)$/;
@@ -27,8 +24,11 @@ export const unpluginFactory = (
 	options: BedrockUnpluginOptions = {} as BedrockUnpluginOptions,
 ): UnpluginOptions => {
 	const resolved = resolveOptions(options);
-	// A real-filesystem project so the checker resolves `@minecraft/server`
-	// declarations from node_modules for type-based receiver matching.
+
+	if (resolved.editNamespace === false) {
+		return { name: "link-bedrock-package" };
+	}
+
 	const project = new Project({ compilerOptions: { allowJs: true } });
 	let root = resolved.root;
 
