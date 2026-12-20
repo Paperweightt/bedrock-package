@@ -14,23 +14,37 @@
 
 ## Build
 
-| Argument | Position | Type     | Required | Description      |
-| -------- | -------- | -------- | -------- | ---------------- |
-| `pack 1` | `1`      | `string` | Yes      | Path to bp or rp |
-| `pack 2` | `2`      | `string` | No       | Path to bp or rp |
+| Argument | Position | Type     | Required | Description     |
+| -------- | -------- | -------- | -------- | --------------- |
+| `Source` | `1`      | `string` | No       | Path to project |
 
 
 
-| flag             | Shorthand | Type                 | Default                                                                                         | Description                |
-| ---------------- | --------- | -------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
-| `--behavior`     | `-b`      | `string`             | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for behavior      |
-| `--resource`     | `-r`      | `string`             | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for resource      |
-| `--out`          | `-o`      | `string`             | `./dist/addon/`                                                                                 | Unified path               |
-| `--node_modules` | `-n`      | `string[] or string` | `./node_modules/`                                                                               | Path to dependencies       |
-| `--zip`          | `-z`      | `bool`               | `false`                                                                                         | Package as a .mcaddon      |
-| `--watch`        | `-w`      | `bool`               | `false`                                                                                         | Build as files are changed |
+| flag             | Shorthand | Type     | Default                                                                                         | Description                |
+| ---------------- | --------- | -------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
+| `--behavior_out` | `-b`      | `string` | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for behavior      |
+| `--resource_out` | `-r`      | `string` | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for resource      |
+| `--name`         | `-n`      | `string` | `auto`                                                                                          | Name of Project            |
+| `--out`          | `-o`      | `string` | `./dist/addon/`                                                                                 | Unified path               |
+| `--zip`          | `-z`      | `bool`   | `false`                                                                                         | Package as a .mcaddon      |
+| `--watch`        | `-w`      | `bool`   | `false`                                                                                         | Build as files are changed |
 
 
+## Clear
+
+Scan folders for packs.
+
+| Argument | Position | Type     | Required | Description                   |
+| -------- | -------- | -------- | -------- | ----------------------------- |
+| `path`   | `1`      | `string` | No       | Path to dependencies or packs |
+
+
+
+| flag             | Shorthand | Type     | Default                                                                                         | Description           |
+| ---------------- | --------- | -------- | ----------------------------------------------------------------------------------------------- | --------------------- |
+| `--behavior_out` | `-b`      | `string` | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for behavior |
+| `--resource_out` | `-r`      | `string` | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for resource |
+| `--name`         | `-n`      | `string` | `auto`                                                                                          | Name of Project       |
 ## Scan
 
 Scan folders for packs.
