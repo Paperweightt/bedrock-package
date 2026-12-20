@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Project } from "ts-morph";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadDirectory } from "../src/index";
 
 let root: string;
@@ -31,7 +31,9 @@ describe("loadDirectory", () => {
 		const project = new Project();
 		await loadDirectory(root, "src", project);
 
-		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())].map((p) => path.relative(root, p)).sort();
+		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())]
+			.map((p) => path.relative(root, p))
+			.sort();
 
 		expect(paths).toEqual(
 			[
@@ -51,7 +53,9 @@ describe("loadDirectory", () => {
 		const project = new Project();
 		await loadDirectory(root, "src", project);
 
-		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())].map((p) => path.relative(root, p));
+		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())].map((p) =>
+			path.relative(root, p),
+		);
 
 		expect(paths).toEqual([path.join("src", "main.js")]);
 	});
