@@ -16,7 +16,7 @@ bump TYPE:
 
 build:
     {{tsdown}} --treeshake
-    zig build run -- build
+    zig build run -- build -w -i "gorgeous"
     echo "`n`n"
     tree "{{bp_folder}}" /f
     tree "{{rp_folder}}" /f
@@ -27,16 +27,8 @@ tree:
 
 build-watch:
     {{tsdown}} --watch --source-map --unbundle
-    zig build run -- build --watch
-
-link:
-    ni -i Junction "{{bp_folder}}" -ta ./packs/BP 
-    ni -i Junction "{{rp_folder}}" -ta ./packs/RP 
+    zig build run -- build -w -i "gorgeous"
 
 mcaddon:
     mkdir ./dist/addon/
     Compress-Archive "./packs/BP","./packs/RP/" "./dist/addon/./.mcaddon" -f
-
-clean:
-    rm -r -Force ./dist/*
-    gci -r -di "generated" | % { gci $_.FullName | rm -r -fo }

@@ -6,6 +6,10 @@
 	"description": "test pack for bedrock-package",
 	"type": "module",
 	"private": true,
+	"files": [
+		"packs/rp/",
+		"packs/bp/"
+	],
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.3",
 		"@minecraft/server": "^2.0.0",
@@ -13,7 +17,8 @@
 		"@paperweightt/comptime": "0.1.1",
 		"@types/node": "^26.6.5",
 		"rust-just": "^1.59.0",
-		"tsdown": "^0.23.2"
+		"tsdown": "^0.23.2",
+		"@bedrock-package/link": "file:../../packages/link-plugin"
 	},
 	"dependencies": {
 		"@bedrock-package/dependecy-test-mcaddon": "file:../../packages/dependecy-test-mcaddon",
