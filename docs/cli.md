@@ -22,9 +22,10 @@
 
 | flag             | Shorthand | Type     | Default                                                                                         | Description                |
 | ---------------- | --------- | -------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
+| `--namespace`    | `-ns`     | `string` | `src`                                                                                           | Namespace of project       |
 | `--behavior_out` | `-b`      | `string` | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for behavior      |
 | `--resource_out` | `-r`      | `string` | `~/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/` | Out path for resource      |
-| `--name`         | `-n`      | `string` | `auto`                                                                                          | Name of Project            |
+| `--id`           | `-i`      | `string` | `auto`                                                                                          | Name of project            |
 | `--out`          | `-o`      | `string` | `./dist/addon/`                                                                                 | Unified path               |
 | `--zip`          | `-z`      | `bool`   | `false`                                                                                         | Package as a .mcaddon      |
 | `--watch`        | `-w`      | `bool`   | `false`                                                                                         | Build as files are changed |

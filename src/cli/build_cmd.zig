@@ -24,6 +24,14 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
     });
 
     try cmd.addFlag(.{
+        .name = "id",
+        .shortcut = "i",
+        .description = "Namespace of project",
+        .type = .String,
+        .default_value = .{ .String = "main" },
+    });
+
+    try cmd.addFlag(.{
         .name = "behavior_out",
         .shortcut = "b",
         .description = "Path to behavior output",
@@ -86,7 +94,7 @@ fn build(ctx: zli.CommandContext) !void {
     const bundle = Bundle.init(ctx.allocator, ctx.io, project, .{
         .bp_out = behavior_dist,
         .rp_out = resource_dist,
-        .namespace = "main",
+        .namespace = ctx.flag("id", []const u8),
         .dev = ctx.flag("watch", bool),
     });
 
