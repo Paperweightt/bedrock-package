@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Project } from "ts-morph";
 import type { Thenable, UnpluginInstance, UnpluginOptions } from "unplugin";
@@ -46,17 +46,17 @@ export const unpluginFactory = (
 		},
 
 		async buildStart(): Promise<void> {
-			await Promise.all([
-				loadDirectory(root, "node_modules/@minecraft/server", project),
-				loadDirectory(root, "src", project),
-				...resolved.dependencies.map((dependency) => {
-					const fullPath = path.join("node_modules", dependency);
-					return loadDirectory(root, fullPath, project);
-				}),
-			]);
+			loadDirectory(root, "node_modules/@minecraft/server", project);
+			loadDirectory(root, "src", project);
+
+			for (const dependency of resolved.dependencies) {
+				const fullPath = path.join("node_modules", dependency);
+
+				loadDirectory(root, fullPath, project);
+			}
 		},
 
-		watchChange(id, { event }): void {
+		watchChange(id: string, { event }): void {
 			const normalizedPath = path.resolve(id);
 
 			// Only process files inside your watched scope with allowed extensions
@@ -84,8 +84,8 @@ export const unpluginFactory = (
 		},
 
 		transformInclude(id: string): boolean | null | undefined {
-			// never touch virtual modules or declaration files
 			if (id.startsWith("\0") || id.endsWith(".d.ts")) return false;
+
 			return ALLOWED_EXTENSIONS.test(id);
 		},
 
@@ -113,18 +113,8 @@ export const unpluginFactory = (
 	};
 };
 
-export async function loadDirectory(root: string, dir: string, project: Project): Promise<void> {
-	const entries = await readdir(path.resolve(root, dir), { recursive: true, withFileTypes: true });
-
-	await Promise.all(
-		entries
-			.filter((entry) => entry.isFile() && ALLOWED_EXTENSIONS.test(entry.name))
-			.map(async (entry) => {
-				const fullPath = path.join(entry.parentPath, entry.name);
-				const contents = await readFile(fullPath, "utf8");
-				project.createSourceFile(fullPath, contents, { overwrite: true });
-			}),
-	);
+export function loadDirectory(root: string, dir: string, project: Project): void {
+	project.addSourceFilesAtPaths(path.join(root, dir, "**/*.{ts,tsx,js,jsx}"));
 }
 
 type Unplugin = UnpluginInstance<BedrockUnpluginOptions | undefined>;

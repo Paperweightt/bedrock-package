@@ -11,20 +11,30 @@ import {
 } from "ts-morph";
 import { ArgPatch, argPatches, getterPatches } from "./patch_data";
 
-/** The module whose calls get their namespace arguments patched. */
 const MC_SERVER = "@minecraft/server";
 
-/** Virtual module id serving the runtime helper and getter patches. */
 export const RUNTIME_MODULE = "\0bedrock-link/runtime";
 
-/** Source of the `correctNamespace` helper, shared by args and getters. */
 export function correctNamespaceSource(namespace: string): string {
 	return [
+		// id = lib:typeId
 		"export function correctNamespace(id) {",
 		'\tif (typeof id !== "string" || id.startsWith("minecraft:")) return id;',
 		'\tconst index = id.indexOf(":");',
 		"\tif (index === -1) throw new Error(`Invalid packId '${id}'`)",
 		"\treturn `${" + JSON.stringify(namespace) + "}:${id.slice(0,index)}__${id.slice(index + 1)}`;",
+		"}",
+	].join("\n");
+}
+
+export function shiftNamespace(): string {
+	return [
+		// id = src:lib__typeId
+		"export function shiftNamespace(id) {",
+		'\tif (typeof id !== "string" || id.startsWith("minecraft:")) return id;',
+		'\tconst index = id.indexOf(":");',
+		"\tif (index === -1) throw new Error(`Invalid packId '${id}'`)",
+		"\treturn `${id.slice(index+1).replace('__',':')}`;",
 		"}",
 	].join("\n");
 }
@@ -40,17 +50,12 @@ export function getterSymbolName(cls: string, member: string): string {
 /** `export const` declarations for one symbol per patched class member. */
 export function symbolRegistrySource(): string {
 	const lines: string[] = [];
-	const seen = new Set<string>();
 	for (const patch of getterPatches) {
 		if (patch.static === true) continue;
-		for (const member of patch.member) {
-			const key = `${patch.cls}.${member}`;
-			if (seen.has(key)) continue;
-			seen.add(key);
-			lines.push(
-				`export const ${getterSymbolName(patch.cls, member)} = Symbol(${JSON.stringify(`bedrock-link:${patch.cls}.${member}`)});`,
-			);
-		}
+		const { cls, member } = patch;
+		lines.push(
+			`export const ${getterSymbolName(cls, member)} = Symbol(${JSON.stringify(`bedrock-link:${cls}.${member}`)});`,
+		);
 	}
 	return lines.join("\n");
 }
@@ -64,15 +69,9 @@ export function symbolRegistrySource(): string {
  */
 export function getterInstallerSource(): string {
 	const lines: string[] = [];
-	const seen = new Set<string>();
 	for (const patch of getterPatches) {
 		if (patch.static === true) continue;
-		for (const member of patch.member) {
-			const key = `${patch.cls}.${member}`;
-			if (seen.has(key)) continue;
-			seen.add(key);
-			pushInstaller(lines, patch.cls, member);
-		}
+		pushInstaller(lines, patch.cls, patch.member);
 	}
 	return lines.join("\n");
 }
@@ -102,6 +101,7 @@ export function runtimeSource(namespace: string): string {
 		'import * as minecraft from "@minecraft/server";',
 		symbolRegistrySource(),
 		correctNamespaceSource(namespace),
+		shiftNamespace(),
 		getterInstallerSource(),
 	].join("\n");
 }
@@ -174,13 +174,11 @@ function collectWrap(
 }
 
 /** Patched member names per class, from `getterPatches`. */
-function patchedMembersByClass(): Map<string, Set<string>> {
-	const map = new Map<string, Set<string>>();
+function patchedMembersByClass(): Map<string, string> {
+	const map = new Map<string, string>();
 	for (const patch of getterPatches) {
 		if (patch.static === true) continue;
-		const set = map.get(patch.cls) ?? new Set<string>();
-		for (const member of patch.member) set.add(member);
-		map.set(patch.cls, set);
+		map.set(patch.cls, patch.member);
 	}
 	return map;
 }
@@ -230,7 +228,7 @@ export function applyGetterPatches(file: SourceFile, used: string[] = []): strin
 
 function collectChainEdit(
 	chain: PropertyAccessExpression,
-	membersByClass: Map<string, Set<string>>,
+	membersByClass: Map<string, string>,
 	used: string[],
 	edits: Array<{ start: number; end: number; text: string }>,
 ): void {
@@ -262,17 +260,17 @@ function collectChainEdit(
 function reroutedSymbol(
 	receiver: Expression,
 	member: string,
-	membersByClass: Map<string, Set<string>>,
+	membersByClass: Map<string, string>,
 ): string | null {
 	for (const cls of minecraftClassesOf(receiver)) {
-		if (membersByClass.get(cls)?.has(member) === true) return getterSymbolName(cls, member);
+		if (membersByClass.get(cls) === member) return getterSymbolName(cls, member);
 	}
 	return null;
 }
 
 function collectDestructuringEdits(
 	declaration: VariableDeclaration,
-	membersByClass: Map<string, Set<string>>,
+	membersByClass: Map<string, string>,
 	used: string[],
 	edits: Array<{ start: number; end: number; text: string }>,
 ): void {
@@ -292,7 +290,7 @@ function collectDestructuringEdits(
 				: propNode.getText()
 			: element.getNameNode().getText();
 		for (const cls of classes) {
-			if (membersByClass.get(cls)?.has(prop) === false) continue;
+			if (membersByClass.get(cls) !== prop) continue;
 			const symbolName = getterSymbolName(cls, prop);
 			const local = element.getNameNode().getText();
 			const fallback = element.getInitializer();

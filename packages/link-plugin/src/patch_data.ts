@@ -2,7 +2,7 @@ export interface GetterPatch {
 	/** Class declared by @minecraft/server that owns the member. */
 	cls: string;
 	/** Prototype member names whose getter returns a namespaced id. */
-	member: string[];
+	member: string;
 	/** True when the member is a static method. */
 	static?: boolean;
 }
@@ -57,14 +57,12 @@ export const argPatches: ArgPatch[] = [
 ];
 
 export const getterPatches: GetterPatch[] = [
-	{ cls: "BiomeType", member: ["id"] },
-	{ cls: "Block", member: ["type", "id"] },
-	{ cls: "Block", member: ["typeId"] },
-	{ cls: "BlockType", member: ["id"] },
-	{ cls: "EnchantmentType", member: ["id"] },
-	{ cls: "Entity", member: ["typeId"] },
-	{ cls: "EntityType", member: ["id"] },
-	{ cls: "ItemStack", member: ["typeId"] },
-	{ cls: "ItemType", member: ["id"] },
-	{ cls: "Permutation", member: ["type", "id"] },
+	{ cls: "BiomeType", member: "id" },
+	{ cls: "Block", member: "typeId" },
+	{ cls: "BlockType", member: "id" },
+	{ cls: "EnchantmentType", member: "id" },
+	{ cls: "Entity", member: "typeId" },
+	{ cls: "EntityType", member: "id" },
+	{ cls: "ItemStack", member: "typeId" },
+	{ cls: "ItemType", member: "id" },
 ];

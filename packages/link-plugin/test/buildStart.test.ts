@@ -29,7 +29,7 @@ describe("loadDirectory", () => {
 		await write("src/nested/deeper/util.ts", "export const y = 2;");
 
 		const project = new Project();
-		await loadDirectory(root, "src", project);
+		loadDirectory(root, "src", project);
 
 		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())]
 			.map((p) => path.relative(root, p))
@@ -51,7 +51,7 @@ describe("loadDirectory", () => {
 		await write("src/README.txt", "docs");
 
 		const project = new Project();
-		await loadDirectory(root, "src", project);
+		loadDirectory(root, "src", project);
 
 		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())].map((p) =>
 			path.relative(root, p),
@@ -65,7 +65,7 @@ describe("loadDirectory", () => {
 		await write("src/main.js", contents);
 
 		const project = new Project();
-		await loadDirectory(root, "src", project);
+		loadDirectory(root, "src", project);
 
 		const file = project.getSourceFile(path.join(root, "src", "main.js"));
 		expect(file).toBeDefined();
@@ -76,7 +76,7 @@ describe("loadDirectory", () => {
 		await write("packs/bp/scripts/main.js", "export {};");
 
 		const project = new Project();
-		await loadDirectory(root, "packs/bp/scripts", project);
+		loadDirectory(root, "packs/bp/scripts", project);
 
 		const paths = [...project.getSourceFiles().map((f) => f.getFilePath())];
 		expect(paths).toHaveLength(1);
@@ -84,12 +84,5 @@ describe("loadDirectory", () => {
 		expect(paths[0]).toBe(
 			path.join(root, "packs", "bp", "scripts", "main.js").replaceAll("\\", "/"),
 		);
-	});
-
-	it("rejects when the directory does not exist", async () => {
-		const project = new Project();
-
-		await expect(loadDirectory(root, "does-not-exist", project)).rejects.toThrow();
-		expect(project.getSourceFiles().length).toBe(0);
 	});
 });

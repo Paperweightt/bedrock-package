@@ -228,7 +228,7 @@ describe("applyArgPatches", () => {
 			expect(symbols).toContain("__bl_Entity_typeId");
 		});
 
-		it("reroutes every patched hop of a chain", () => {
+		it("reroutes BlockType from Block source", () => {
 			const { result } = transformGetters(
 				[
 					'import type { Block } from "@minecraft/server";',
@@ -236,7 +236,7 @@ describe("applyArgPatches", () => {
 					"console.log(block.type.id);",
 				].join("\n"),
 			);
-			expect(result).toContain("block[__bl_Block_type][__bl_BlockType_id]");
+			expect(result).toContain("block.type[__bl_BlockType_id]");
 		});
 
 		it("rewrites destructuring to symbol keys", () => {
@@ -260,6 +260,17 @@ describe("applyArgPatches", () => {
 				].join("\n"),
 			);
 			expect(result).toContain('const { [__bl_Entity_typeId]: pig = "x" } = entity;');
+		});
+
+		it("ignores non namespace properties", () => {
+			const { result } = transformGetters(
+				[
+					'import type { Entity } from "@minecraft/server";',
+					"declare const entity: Entity;",
+					"const { location } = entity;",
+				].join("\n"),
+			);
+			expect(result).toBeNull();
 		});
 
 		it("reroutes reads through alias chains and inline calls", () => {
