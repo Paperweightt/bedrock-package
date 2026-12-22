@@ -11,14 +11,13 @@
 		"prepare": "bun run build"
 	},
 	"exports": {
-		".": {
-			"types": "./packs/bp/scripts/main.d.ts",
-			"default": "./packs/bp/scripts/main.js"
-		}
+		".": "./src/main.ts"
 	},
 	"files": [
 		"packs/rp/",
-		"packs/bp/"
+		"packs/bp/",
+		"src",
+		"!packs/bp/src"
 	],
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.3",
