@@ -19,7 +19,9 @@ export function correctNamespaceSource(namespace: string): string {
 	return [
 		// id = lib:typeId
 		"export function correctNamespace(id) {",
-		'\tif (typeof id !== "string" || id.startsWith("minecraft:")) return id;',
+		'\tif (typeof id !== "string") return id;',
+		'\tif (id.startsWith("minecraft:")) return id;',
+		`\tif (id.startsWith(${JSON.stringify(namespace)})) return id;`,
 		'\tconst index = id.indexOf(":");',
 		"\tif (index === -1) throw new Error(`Invalid packId '${id}'`)",
 		"\treturn `${" + JSON.stringify(namespace) + "}:${id.slice(0,index)}__${id.slice(index + 1)}`;",
@@ -27,11 +29,13 @@ export function correctNamespaceSource(namespace: string): string {
 	].join("\n");
 }
 
-export function shiftNamespace(): string {
+export function shiftNamespace(namespace: string): string {
 	return [
 		// id = src:lib__typeId
 		"export function shiftNamespace(id) {",
-		'\tif (typeof id !== "string" || id.startsWith("minecraft:")) return id;',
+		'\tif (typeof id !== "string") return id;',
+		'\tif (id.startsWith("minecraft:")) return id;',
+		`\tif (id.startsWith(${JSON.stringify(namespace)})) return id;`,
 		'\tconst index = id.indexOf(":");',
 		"\tif (index === -1) throw new Error(`Invalid packId '${id}'`)",
 		"\treturn `${id.slice(index+1).replace('__',':')}`;",
@@ -101,7 +105,7 @@ export function runtimeSource(namespace: string): string {
 		'import * as minecraft from "@minecraft/server";',
 		symbolRegistrySource(),
 		correctNamespaceSource(namespace),
-		shiftNamespace(),
+		shiftNamespace(namespace),
 		getterInstallerSource(),
 	].join("\n");
 }

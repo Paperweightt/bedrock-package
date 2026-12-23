@@ -198,6 +198,11 @@ describe("applyArgPatches", () => {
 			expect(fn("otherpack:pig")).toBe("mypack:otherpack__pig");
 		});
 
+		it("leaves chosen namespace id untouched", () => {
+			const fn = buildHelper("mypack");
+			expect(fn("mypack:pig")).toBe("mypack:pig");
+		});
+
 		it("passes non-strings through", () => {
 			const fn = buildHelper("mypack");
 			expect(fn(undefined)).toBeUndefined();
