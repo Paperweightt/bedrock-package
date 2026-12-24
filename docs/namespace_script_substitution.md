@@ -43,6 +43,7 @@ The script lib also has to reflect that,
 
 ```ts lib.ts
 import { ItemStack } from "@minecraft/server";
+import { correctNamespace } from "\0bedrock-link/runtime";
 
 export function giveFish(amount: number): ItemStack[] {
 	return new ItemStack(correctNamespace("lib:fish"), amount);
@@ -51,3 +52,13 @@ export function giveFish(amount: number): ItemStack[] {
 
 All function inputs that take an identifier have to be wrapped in a function.
 Furthermore, if a library retrieves a namespaced string, it needs to substitute the returned value as well.
+
+```ts lib.ts
+import { __bl_Entity_typeId, correctNamespace } from "\0bedrock-link/runtime";
+import { ItemStack } from "@minecraft/server";
+
+export function getFishId(): void {
+	const item = new ItemStack(correctNamespace("lib:fish"));
+	return item.[__bl_Entity_typeId]
+}
+```

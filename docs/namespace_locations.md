@@ -1,82 +1,56 @@
-# Scripts
+# Namespaces and Where They Live
 
-These are the namespace formats that need to be wrapped in scripts.
-runCommand should also be wrapped by version 0.1.0.
+## Scripts
 
-- namespace:type (get & set)
-- animation.* (set only)
-- controller.animation.* (set only)
-- localization names
+a lot of methods but here are the special cases
 
-These are ignored because file paths are hard to trace back to their parent pack.
-For these the goal is that users accurately namespace their loot tables and textures.
+- playAnimation()
 
-- `texture/**/*.png`
-- `loot_tables/**/*.png`
+includes molang as well as animations and animation controllers
 
-# Behavior and Resource Files
+- runCommand()
 
-File versions are ignored currently.
+includes the /playAnimation command and more mentioned in the Commands section
 
-## Copy (2)
+## Behavior and Resource Files
 
-- `resource/textures/**/*.png`
-- `resource/loot_tables/**/*.json`
+`namespace:*`
 
-## Edit (19)
+`geometry.namespace.*`
+`animation.namespace.*`
+`controller.animation.namespace.*`
+`controller.render.namespace.*`
 
-These are placed into their own node_modules directory.
+### special cases
 
-### Behavior pack (10)
+-  dialogue includes rawtext which have localization namespaces
 
-| Schema (vendor path)                                     | Namespace | References geometry/animtion/controllers |
-| -------------------------------------------------------- | --------- | ---------------------------------------- |
-| behavior/animations/animations.json                      | ✔         | defines animation.*                      |
-| behavior/animation_controllers/animation_controller.json | ✔         | defines controller.animation.*           |
-| behavior/blocks/blocks.json                              | ✔         | geometry (minecraft or custom)           |
-| behavior/dialogue/dialogue.json                          | ✔         | localization name                        |
-| behavior/entities/entities.json                          | ✔         | animations, animation_controllers        |
-| behavior/items/items.json                                | ✔         |                                          |
-| behavior/loot_tables/loot_tables.json                    | ✔         |                                          |
-| behavior/recipes/recipes.json                            | ✔         |                                          |
-| behavior/trading/trading.json                            | ✔         |                                          |
+## Molang
 
+queries
 
-### Resource pack (9)
+`q.property(namespace:*)`
+`q.hasproperty(namespace:*)`
 
-| Schema (vendor path)                                     | Namespace | References geometry/animation/controllers |
-| -------------------------------------------------------- | --------- | ----------------------------------------- |
-| resource/animations/actor_animation.json                 | —         | defines animation.*                       |
-| resource/animation_controllers/animation_controller.json | —         | defines controller.animation.*            |
-| resource/render_controllers/render_controllers.json      | —         | defines controller.render.*               |
-| resource/models/entity/model_entity.json                 | —         | defines geometry.*                        |
-| resource/attachables/attachables.json                    | ✔         | all four                                  |
-| resource/block_culling/block_culling.json                | ✔         | geometry                                  |
-| resource/entity/entity.json                              | ✔         | all four                                  |
-| resource/fog/fog.json                                    | ✔         |                                           |
-| resource/particles/particles.json                        | ✔         | particles and sounds                      |
+## Commands
 
+`animation.namespace.*`
+`controller.animation.namespace*`
 
-## Merge (5)
+from /playnanimation
 
-- behavior/functions/tick.json
-- behavior/item_catalog/crafting_item_catalog.json
-- resource/biomes_client.json
-- resource/blocks.json
-- resource/textures/{flipbook_textures,item_texture,terrain_texture}.json
+block and entity types from
 
-## Research Pending (10)
+/setblock
+/fill
+/spawnentity
 
-| Schema (vendor path)                             | Namespace | References geometry/animation/controllers |
-| ------------------------------------------------ | --------- | ----------------------------------------- |
-| *behavior/biomes/biomes.json                     | ✔         |                                           |
-| *behavior/dimensions/dimensions.json             | ✔         |                                           |
-| behavior/cameras/presets/cameras.json            | ✔         |                                           |
-| behavior/features/features.json                  | ✔         |                                           |
-| behavior/feature_rules/feature_rules.json        | ✔         |                                           |
-| behavior/sounds/server_sound_definitions.json    | ✔         |                                           |
-| behavior/spawn_rules/spawn_rules.json            | ✔         |                                           |
-| behavior/voxel_shapes/voxel_shape.json           | ✔         | geometry                                  |
-| behavior/worldgen/jigsaw_structures/jigsaw.json  | ✔         |                                           |
-| behavior/worldgen/processors/processor_list.json | ✔         |                                           |
-| resource/biomes/biomes.json                      | ✔         |                                           |
+`@e[type=namespace:*]`
+
+## Rawtext
+
+localization
+
+`item.namespace:*`
+`entity.namespace:*`
+`namespace.*`
