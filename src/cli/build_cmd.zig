@@ -48,6 +48,14 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
     });
 
     try cmd.addFlag(.{
+        .name = "out",
+        .shortcut = "o",
+        .description = "out path",
+        .type = .String,
+        .default_value = .{ .String = "dist/pack/" },
+    });
+
+    try cmd.addFlag(.{
         .name = "watch",
         .shortcut = "w",
         .description = "Automatically build",
@@ -68,7 +76,6 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
 
 fn build(ctx: zli.CommandContext) !void {
     const path = ctx.getArg("path") orelse ".";
-    const name = try getName(ctx);
 
     const dir = try std.Io.Dir.cwd().openDir(
         ctx.io,
@@ -77,28 +84,58 @@ fn build(ctx: zli.CommandContext) !void {
     );
     defer dir.close(ctx.io);
 
-    var behavior_dist = try std.fs.path.join(
-        ctx.allocator,
-        &.{ ctx.flag("behavior_out", []const u8), name },
-    );
-    var resource_dist = try std.fs.path.join(
-        ctx.allocator,
-        &.{ ctx.flag("resource_out", []const u8), name },
-    );
-
-    try normalizePath(&behavior_dist, ctx.environ_map, ctx.allocator);
-    try normalizePath(&resource_dist, ctx.environ_map, ctx.allocator);
+    const out = getDist(ctx) catch |e| {
+        std.log.err("error getting dist: {}", .{e});
+        return error.NoDist;
+    };
+    defer ctx.allocator.free(out.behavior);
+    defer ctx.allocator.free(out.resource);
 
     const project = try Project.init(ctx.allocator, ctx.io, dir);
 
     const bundle = Bundle.init(ctx.allocator, ctx.io, project, .{
-        .bp_out = behavior_dist,
-        .rp_out = resource_dist,
+        .bp_out = out.behavior,
+        .rp_out = out.resource,
         .namespace = ctx.flag("id", []const u8),
         .dev = ctx.flag("watch", bool),
     });
 
     try bundle.build();
+}
+
+fn getDist(ctx: zli.CommandContext) !struct { resource: []const u8, behavior: []const u8 } {
+    const name = try getName(ctx);
+    var behavior: ?[]u8 = null;
+    var resource: ?[]u8 = null;
+
+    if (ctx.isFlagSet("out")) {
+        const out = ctx.flag("out", []const u8);
+        const full_path = try std.Io.Dir.cwd().realPathFileAlloc(ctx.io, ".", ctx.allocator);
+        defer ctx.allocator.free(full_path);
+
+        behavior = try std.fs.path.join(ctx.allocator, &.{ full_path, out, "bp" });
+        resource = try std.fs.path.join(ctx.allocator, &.{ full_path, out, "rp" });
+    } else {
+        behavior = try std.fs.path.join(
+            ctx.allocator,
+            &.{ ctx.flag("behavior_out", []const u8), name },
+        );
+        resource = try std.fs.path.join(
+            ctx.allocator,
+            &.{ ctx.flag("resource_out", []const u8), name },
+        );
+    }
+
+    const bpPtr = &(behavior orelse return error.No);
+    const rpPtr = &(resource orelse return error.No);
+
+    try normalizePath(bpPtr, ctx.environ_map, ctx.allocator);
+    try normalizePath(rpPtr, ctx.environ_map, ctx.allocator);
+
+    return .{
+        .resource = resource orelse return error.NoBehaviorDist,
+        .behavior = behavior orelse return error.NoResourceDist,
+    };
 }
 
 fn getName(ctx: zli.CommandContext) ![]const u8 {

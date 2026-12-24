@@ -165,12 +165,12 @@ Only some json files, only some api references.
   - [ ] importing dependencies with dependencies
 
 - [x] scripts
-  - [x] plugin to wrap namespaces at runtime (partially working)
+  - [x] plugin to wrap namespaces at runtime
 
 - [ ] dist
   - [x] project output to com.mojang
   - [ ] project out as zip
-  - [ ] out to any folder
+  - [x] out to any folder
 
 
 ### Full support for all namespaces.
