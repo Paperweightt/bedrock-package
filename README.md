@@ -1,7 +1,7 @@
 # bedrock-package
 
 > [!WARNING]
-> This project is NOT ready for use.
+> This project is NOT ready for use, nor is it actually downloadable.
 
 ---
 
@@ -10,17 +10,20 @@
 ### Download
 
 ```bash
-pnpm i -G @bedrock-package/cli
+pnpm i -d @bedrock-package/link
 ```
 
 ### Importing Dependencies
 
-Example command:
+Example dependency:
 
 ```bash
 pnpm i @bedrock-package/dependency-test-mcaddon
 ```
 
+Example esbuild config:
+
+<!-- biome-ignore format: <personal tab size preference> -->
 ```ts esbuild.mjs
 import * as esbuild from "esbuild";
 import link from "@bedrock-package/link/esbuild";
@@ -34,9 +37,7 @@ await esbuild.build({
     format: "esm",
     plugins: [
         link({
-            entryPacks: ["./packs/rp/", "./packs/bp/"],
-            dependencies: ["@bedrock-package/dependency-test-mcaddon"],
-            editNamespace: true, // if set to true namespace is required
+            editNamespace: true,
             namespace: "your-namepsace",
         }),
     ],
@@ -45,42 +46,25 @@ await esbuild.build({
 
 ### Exporting as Dependency
 
-Example `package.json` snippets without bundling depedency packages:
+Example `package.json` snippets:
 
+Remember to exclude any dist files.
+Bedrock Package expects typescript files and a path to each resource and behavior folder.
+
+<!-- biome-ignore format: <personal tab size preference> -->
 ```json package.json
 {
-  "scripts": {
-    "build": "some build script",
-    "prepare": "npm run build"
-  },
-  "files": ["packs/rp/", "packs/bp/"],
-  "exports": {
-    ".": {
-      "types": "./packs/bp/scripts/main.d.ts",
-      "default": "./packs/bp/scripts/main.js"
-    }
-  }
+    "exports": {
+        ".": "./src/main.ts"
+    },
+    "files": [
+        "packs/rp/",
+        "packs/bp/",
+        "src",
+        "!packs/bp/src"
+    ]
 }
 ```
-
-Example `package.json` snippets to export with external dependencies:
-
-```json package.json
-{
-  "scripts": {
-    "build": "some build script",
-    "prepare": "npm run build; bpkg libexport ./bedrock-package.config.ts"
-  },
-  "files": ["dist/packs/rp/", "dist/packs/bp/"],
-  "exports": {
-    ".": {
-      "types": "./dist/packs/bp/scripts/main.d.ts",
-      "default": "./dist/packs/bp/scripts/main.js"
-    }
-  }
-}
-```
-
 
 ### Validate Export
 
@@ -91,14 +75,17 @@ Rules added to this are a last resort caused by how scripts reference folder pat
 | textures    | textures must be placed in a namespace    | rp/textures/[namspace]/file.png     |
 | loot_tables | loot_tables must be placed in a namespace | bp/loot_tables/[namspace]/file.json |
 
+
+Ideally path resolving will take place with per dependency
+path modification wrappers so export validation wont be necessary.
+
 ---
 
 ## Implementation Details
 
 ### Building
 
-Imports do not touch the local workspace, they exist in node_modules,
-the dev build exist in the com.mojang directory.
+Imports do not touch the local workspace
 
 Here `@bedrock-package/dependency-test-mcaddon` consists of a particle and scripts
 to manipulate the particle.
@@ -132,6 +119,7 @@ project/
 ```
 
 In the dev build each top level folder gets its own node_modules.
+This would exist in the com.mojang.
 
 ```
 com.mojang/
@@ -154,34 +142,7 @@ com.mojang/
 Here it looks excessively nested but once there is serveral dependencies with their own dependencies
 with different versions it makes much more sense, plus a developer _should_ never have to look at it.
 
-The below files/folders have their own special rules.
-
-Merge Files:
-
-- `BP/entity/player.json`
-- `BP/functions/tick.json`
-- `RP/biomes_client.json`
-- `RP/blocks.json`
-- `RP/entity/player.entity.json`
-- `RP/sounds.json`
-- `RP/sounds/sound_definitions.json`
-- `RP/texts/**/*`
-- `RP/texts/languages.json`
-- `RP/textures/item_texture.json`
-- `RP/textures/terrain_texture.json`
-- `RP/textures/texture_list.json`
-
-Merge Directories without extra nesting:
-
-- `RP/textures/**/*{.texture_set.json, .png}`
-- `RP/loot_tables/**/*.json`
-
-Desicion pending:
-
-- `RP/ui/_global_variables.json`
-- `RP/ui/_ui_defs.json`
-
-### Namespace Editing
+### Namespace Resolving
 
 During build to com.mojang json file dependency identifiers are changed
 from `<namespace>:<type_id>` to `<main_namespace>:<namespace>__<type_id>`.
@@ -189,21 +150,53 @@ from `<namespace>:<type_id>` to `<main_namespace>:<namespace>__<type_id>`.
 Duplicate dependency namespaces have a `_<index>` added onto the namespace.
 `<main_namespace>:<namespace>_<index>__<type_id>`
 
-The `@bedrock-package/link` plugin wraps getters and setters for scripts to work with
+The `@bedrock-package/link` plugin wraps getters and function parameters for scripts to work with
 the original correct dependency namespaces.
 
-### Treeshaking
+## Timeline
 
-Undecided
+### MVP
 
-## Local Development
+Only some json files, only some api references.
 
-> [!WARNING]
-> Do not use bun (use pnpm, yarn, or npm)
+- [ ] json
+  - [x] dependency json namespace resolver framework
+  - [ ] dependency json merger
+  - [ ] importing dependencies with dependencies
 
-### Timeline
+- [x] scripts
+  - [x] plugin to wrap namespaces at runtime (partially working)
 
-- [ ] namespace wrapping plugin
-- [ ] project linking to com.mojang
-- [ ] exporting projects with dependencies
-- [ ] export validation
+- [ ] dist
+  - [x] project output to com.mojang
+  - [ ] project out as zip
+  - [ ] out to any folder
+
+
+### Full support for all namespaces.
+
+- [ ] strict marketplace compliancy
+
+- [ ] json namespace resolver (zig)
+  - [ ] dependency namespace resolver batch testing
+  - [ ] molang lexer for replacing q.property
+  - [ ] command lexer for type references, sounds, localization names, animations, ect.
+  - [ ] rawtext parser for localization names
+  - [ ] runtime namespace wrapper per dependency to allow for texture and loot_table paths
+  - [ ] json walker fallback with warning
+
+- [ ] script namespace resolver (typescript)
+  - [ ] runtime tester
+  - [ ] quick molang lexer for replacing q.property
+  - [ ] quick command lexer for type references, sounds, localization names, animations, ect.
+  - [ ] quick rawtext parser for localization names
+
+### Finishing touches
+
+- [ ] json treeshaking
+- [ ] exclude json configuration
+- [ ] regolith filters support
+
+## Similar Projects
+
+- [Rubedo](https://git.pokebedrock.com/pokebedrock/rubedo) A fast, lightweight, versatile MCBE addon linker.
