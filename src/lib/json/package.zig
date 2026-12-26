@@ -51,4 +51,33 @@ pub const Package = struct {
             },
         );
     }
+
+    pub fn getAllDependencies(gpa: std.mem.Allocator, io: std.Io, package: Package, dir: std.Io.Dir) !std.StringHashMapUnmanaged(void) {
+        var visited: std.StringHashMapUnmanaged(void) = .empty;
+        var stack: std.ArrayList([]const u8) = .empty;
+
+        for (package.dependencies.map.keys()) |key| {
+            try stack.append(gpa, key);
+        }
+
+        while (stack.pop()) |key| {
+            try visited.put(gpa, key, {});
+
+            const sub_dir = dir.openDir(io, key, .{}) catch |err| {
+                std.log.err("Issue finding package {s} | {}\n", .{ key, err });
+                continue;
+            };
+            defer sub_dir.close(io);
+
+            const sub_package = try Package.fromDir(gpa, io, sub_dir);
+            defer sub_package.deinit();
+
+            for (sub_package.value.dependencies.map.keys()) |sub_key| {
+                if (visited.contains(sub_key)) continue;
+                try stack.append(gpa, sub_key);
+            }
+        }
+
+        return visited;
+    }
 };
